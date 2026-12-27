@@ -29,6 +29,10 @@ def _engine_options(url: str) -> dict[str, Any]:
     if backend == "sqlite":
         return {"connect_args": {"check_same_thread": False}}
     options: dict[str, Any] = {"pool_pre_ping": True, "pool_recycle": 280}
+    if backend == "postgresql":
+        # Neon y otros poolers (PgBouncer en modo transacción) no mantienen prepared statements
+        # con nombre entre transacciones; psycopg los desactiva con prepare_threshold=None.
+        options["connect_args"] = {"prepare_threshold": None}
     if backend == "mysql":
         options["connect_args"] = {"charset": "utf8mb4"}
         # Las bases en la nube (TiDB, Aiven...) exigen conexión cifrada y verificada.
