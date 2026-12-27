@@ -100,8 +100,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         tasks.append(asyncio.create_task(_paypal_renewals()))
     if settings.monitor_enabled:
         tasks.append(asyncio.create_task(_watch_sites()))
-    if settings.whatsapp_link_enabled and not settings.whatsapp_live and wa_link.has_session():
-        wa_link.start()  # el WhatsApp vinculado desde /admin se reconecta solo (en segundo plano)
+    if settings.whatsapp_link_enabled and not settings.whatsapp_live:
+        wa_link.restore_session()  # recupera la sesión guardada en la base si el disco se borró al reiniciar
+        if wa_link.has_session():
+            wa_link.start()  # el WhatsApp vinculado desde /admin se reconecta solo (en segundo plano)
     yield
     for task in tasks:
         task.cancel()

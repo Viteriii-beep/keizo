@@ -111,6 +111,55 @@ def _session_name() -> str:
         return SESSION_FILE.as_posix()
 
 
+_saver_started = False
+
+
+def restore_session() -> bool:
+    """Trae la sesión guardada en la base al disco (si no hay una local). Para sobrevivir a los reinicios."""
+    try:
+        from . import wa_store
+
+        return wa_store.load(SESSION_FILE)
+    except Exception:
+        logger.exception("WhatsApp vinculado: no se pudo restaurar la sesión desde la base")
+        return False
+
+
+def save_session() -> bool:
+    """Guarda en la base una copia de la sesión actual, para que sobreviva a los reinicios del servidor."""
+    try:
+        from . import wa_store
+
+        return wa_store.save(SESSION_FILE)
+    except Exception:
+        logger.exception("WhatsApp vinculado: no se pudo guardar la sesión en la base")
+        return False
+
+
+def _save_soon() -> None:
+    """Guarda la sesión poco después de conectar (deja que el motor termine de escribirla en el archivo)."""
+    time.sleep(8)
+    if ready():
+        save_session()
+
+
+def _start_saver() -> None:
+    """Un hilo que, mientras haya conexión, guarda la sesión cada pocos minutos (por si el servidor se corta)."""
+    global _saver_started
+    with _lock:
+        if _saver_started:
+            return
+        _saver_started = True
+
+    def loop() -> None:
+        while True:
+            time.sleep(300)
+            if ready():
+                save_session()
+
+    threading.Thread(target=loop, name="keizo-whatsapp-saver", daemon=True).start()
+
+
 def start() -> None:
     """Conecta el WhatsApp vinculado (o muestra el QR para vincular uno). Corre en segundo plano."""
     global _client
@@ -119,6 +168,7 @@ def start() -> None:
     if not installed():
         _set(status="error", error="Falta instalar el componente de WhatsApp (neonize).")
         return
+    restore_session()  # si el disco se borró en un reinicio, recupera la sesión guardada en la base
     old = None
     with _lock:
         if _client is not None:
@@ -148,6 +198,8 @@ def start() -> None:
             _set_for(client, status="on", qr=None, error=None)
             logger.info("WhatsApp vinculado y conectado: Keizo ya puede enviar el código y los avisos.")
             _spawn(_send_pending)  # lo que quedó esperando mientras terminaba de conectar (p. ej. la bienvenida)
+            _spawn(_save_soon)  # respalda la sesión en la base para que sobreviva a los reinicios
+            _start_saver()  # y la sigue respaldando cada pocos minutos
 
         def on_logged_out(_c: Any, _event: Any) -> None:
             _set_for(client, status="off", qr=None, number=None, error="El WhatsApp se desvinculó desde el teléfono.")
@@ -373,7 +425,10 @@ def stop() -> None:
     global _client
     with _lock:
         client, _client = _client, None
+        was_on = _state["status"] == "on"
         _state.update(status="off", qr=None)
+    if was_on:
+        save_session()  # última copia a la base antes de apagar, por si el disco se borra
     if client is not None:
         try:
             client.stop()
@@ -395,6 +450,12 @@ def unlink() -> None:
         path = Path(f"{SESSION_FILE}{suffix}")
         if path.exists():
             os.remove(path)
+    try:
+        from . import wa_store
+
+        wa_store.delete()  # también la copia guardada en la base, para que no se restaure al reiniciar
+    except Exception:
+        logger.exception("WhatsApp vinculado: no se pudo borrar la sesión guardada en la base")
     _set(status="off", number=None, error=None)
 
 
