@@ -508,8 +508,10 @@ def is_keizo_number(number: str) -> bool:
 
 
 def scan_mode() -> bool:
-    """True si se conecta escaneando un QR (WhatsApp de Keizo vinculado); si no, con un PIN que llega al teléfono."""
-    return keizo_number() is not None
+    """Los clientes conectan su número con un PIN que les llega al WhatsApp (ponen su número → reciben el código
+    → lo escriben), igual con el WhatsApp vinculado que con la API de Meta. Antes, con el WhatsApp vinculado se
+    conectaban escaneando un QR; ahora se usa siempre el PIN. (Vincular el emisor por QR sigue en /admin.)"""
+    return False
 
 
 def same_number(typed: str, sender: str) -> bool:
