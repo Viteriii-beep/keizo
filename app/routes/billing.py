@@ -39,6 +39,16 @@ def pricing(request: Request, user: CurrentUser) -> HTMLResponse:
 
 @router.post("/pago/checkout", response_model=None)
 def checkout(request: Request, db: DbSession, user: RequiredUser) -> Response:
+    return _start_checkout(request, db, user)
+
+
+@router.get("/pago/iniciar", response_model=None)
+def checkout_start(request: Request, db: DbSession, user: RequiredUser) -> Response:
+    """Inicia el pago con un GET: para enviar aquí al usuario justo después de registrarse."""
+    return _start_checkout(request, db, user)
+
+
+def _start_checkout(request: Request, db: DbSession, user: RequiredUser) -> Response:
     if has_paid_pro(user) and user.subscription_status == "active":
         return RedirectResponse("/cuenta/plan", status_code=303)
     if not limiter.allow(f"checkout:{user.id}", limit=5, window_seconds=600):
