@@ -18,7 +18,7 @@ services:
         sync: false
       # La dirección pública final (subdominio gratis de Render).
       - key: PUBLIC_URL
-        value: https://keizo.onrender.com
+        value: https://keizo-a1z8.onrender.com
       - key: ADMIN_USER
         value: admin
       - key: ADMIN_PASSWORD
