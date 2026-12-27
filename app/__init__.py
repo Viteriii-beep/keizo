@@ -1,3 +1,3 @@
 """Keizo: plataforma web (análisis de seguridad, cuentas, panel de protección)."""
 
-__version__ = "0.12.32"
+__version__ = "0.12.33"
