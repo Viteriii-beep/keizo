@@ -1250,6 +1250,17 @@ tbody tr { border-top: 1px solid var(--border); }
 .wa-link-steps { display: grid; gap: 12px; flex: 1 1 280px; margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .wa-link-steps strong { color: var(--text); }
 .wa-link-risk { margin: 0; padding-top: 14px; border-top: 1px solid var(--border); }
+.wa-link-code { display: grid; place-items: center; align-content: center; gap: 8px; min-width: 252px; min-height: 140px;
+  padding: 22px 26px; border-radius: 20px; background: rgba(56, 160, 255, 0.08); border: 1px solid rgba(56, 160, 255, 0.28); }
+.wa-link-code .footnote { margin: 0; }
+.wa-link-code .wa-link-wait { color: var(--text-2); }
+.wa-link-code-value { font-size: 34px; font-weight: 700; letter-spacing: 6px; color: #fff; font-variant-numeric: tabular-nums;
+  line-height: 1.1; text-align: center; }
+.wa-link-codeform { display: grid; gap: 8px; }
+.wa-link-codeform-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.wa-link-codeform input { flex: 1 1 200px; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04)); color: var(--text); font: 600 15px var(--font); font-variant-numeric: tabular-nums; }
+.wa-link-codeform input:focus { outline: none; border-color: var(--sky-soft); }
 
 @media (max-width: 900px) {
   .wa { grid-template-columns: minmax(0, 1fr); }

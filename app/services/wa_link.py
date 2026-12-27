@@ -37,6 +37,7 @@ SEND_TIMEOUT = 20  # segundos
 # WhatsApp renueva el QR cada ~20 s y, tras unos minutos sin escanearlo, deja de mandar códigos nuevos sin cortar
 # la conexión. Si pasa este tiempo sin un QR nuevo (o sin conectar), se considera vencido y se empieza otra vez.
 STALE_AFTER = 75  # segundos
+CODE_STALE_AFTER = 180  # segundos: el código para vincular por número dura más que un QR
 MESSAGE_MAX_AGE = 15 * 60  # segundos: un código de conexión más viejo ya venció
 OPT_OUT_WORDS = frozenset({"QUITAR", "STOP", "BAJA"})  # el dueño de un número lo desconecta respondiendo esto
 
@@ -44,6 +45,7 @@ _lock = threading.RLock()
 _sent: deque[str] = deque(maxlen=200)  # ids de los últimos mensajes que envió Keizo
 _pending: list[tuple[str, str]] = []  # (número, texto) que esperan a que termine de conectar
 _client: Any = None
+_pair_phone: str | None = None  # número a vincular por código (en vez de QR), mientras se pide el código
 _state: dict[str, Any] = {
     "status": "off",
     "qr": None,
@@ -51,6 +53,7 @@ _state: dict[str, Any] = {
     "seen": 0.0,
     "number": None,
     "error": None,
+    "pair_code": None,  # el código de 8 caracteres para «Vincular con número de teléfono»
 }
 
 
@@ -72,20 +75,23 @@ def ready() -> bool:
 
 
 def _stale() -> bool:
-    """Esperando un QR o la conexión desde hace demasiado: hay que empezar de nuevo."""
-    return _state["status"] in ("starting", "qr") and time.time() - _state["seen"] > STALE_AFTER
+    """Esperando un QR/código o la conexión desde hace demasiado: hay que empezar de nuevo."""
+    if _state["status"] not in ("starting", "qr", "code"):
+        return False
+    limit = CODE_STALE_AFTER if _state["status"] == "code" else STALE_AFTER
+    return time.time() - _state["seen"] > limit
 
 
 def _alive() -> bool:
-    """La conexión actual sirve: conectada, o esperando un QR o la conexión sin que haya vencido."""
-    return _state["status"] == "on" or (_state["status"] in ("starting", "qr") and not _stale())
+    """La conexión actual sirve: conectada, o esperando un QR/código o la conexión sin que haya vencido."""
+    return _state["status"] == "on" or (_state["status"] in ("starting", "qr", "code") and not _stale())
 
 
 def status() -> dict[str, Any]:
     with _lock:
         state = dict(_state)
-        if _stale():  # un QR vencido no sirve: se muestra como "sin vincular" y se pide uno nuevo
-            state.update(status="off", qr=None)
+        if _stale():  # un QR/código vencido no sirve: se muestra como "sin vincular" y se pide uno nuevo
+            state.update(status="off", qr=None, pair_code=None)
     state["installed"] = installed()
     state["enabled"] = settings.whatsapp_link_enabled
     return state
@@ -101,6 +107,14 @@ def _set_for(client: Any, **changes: Any) -> None:
     with _lock:
         if _client is client:
             _state.update(changes)
+
+
+def _clear_pairing() -> None:
+    """Olvida el número y el código a medio vincular (al conectar, desvincular o detener)."""
+    global _pair_phone
+    with _lock:
+        _pair_phone = None
+        _state["pair_code"] = None
 
 
 def _session_name() -> str:
@@ -160,6 +174,35 @@ def _start_saver() -> None:
     threading.Thread(target=loop, name="keizo-whatsapp-saver", daemon=True).start()
 
 
+def start_phone(phone: str) -> None:
+    """Vincula por número de teléfono (sin QR): WhatsApp da un código que se escribe en el teléfono.
+
+    Pone el número a vincular y arranca la conexión; en cuanto el motor queda listo para vincular (el mismo
+    momento en que mostraría el QR) se pide a WhatsApp el código de 8 caracteres, que queda en el estado."""
+    global _pair_phone
+    digits = "".join(c for c in phone if c.isdigit())
+    with _lock:
+        _pair_phone = digits or None
+        _state["pair_code"] = None
+    start()
+
+
+def _request_pair_code(client: Any) -> None:
+    """Pide a WhatsApp el código para «Vincular con número de teléfono» (ya conectado y listo para vincular)."""
+    with _lock:
+        phone = _pair_phone
+    if not phone:
+        return
+    try:
+        code = client.PairPhone(phone, True)  # True: además avisa al teléfono con una notificación
+    except Exception as exc:  # si falla, se deja el QR como alternativa
+        logger.exception("WhatsApp vinculado: no se pudo generar el código por número")
+        _set_for(client, status="error", pair_code=None, error=f"No se pudo generar el código: {str(exc)[:160]}")
+        return
+    _set_for(client, status="code", pair_code=str(code), qr=None, seen=time.time(), error=None)
+    logger.info("WhatsApp vinculado: código de vinculación por número generado.")
+
+
 def start() -> None:
     """Conecta el WhatsApp vinculado (o muestra el QR para vincular uno). Corre en segundo plano."""
     global _client
@@ -186,6 +229,17 @@ def start() -> None:
 
         def on_qr(_c: Any, data: bytes) -> None:
             now = time.time()
+            with _lock:
+                phone_mode = bool(_pair_phone) and _client is client  # se está vinculando por número
+                need_code = phone_mode and not _state.get("pair_code")
+            if phone_mode:
+                # Modo código: nunca se muestra el QR. Si aún no hay código, se pide (ya conectado y listo).
+                if need_code:
+                    _set_for(client, status="code", qr=None, qr_at=now, seen=now, error=None)
+                    _spawn(lambda: _request_pair_code(client))
+                else:
+                    _set_for(client, seen=now)  # ya hay código: solo refresca el reloj, sigue esperando
+                return
             _set_for(client, status="qr", qr=data.decode(errors="replace"), qr_at=now, seen=now, error=None)
 
         def on_pair(_c: Any, event: Any) -> None:
@@ -195,14 +249,16 @@ def start() -> None:
                 _set_for(client, number=event.ID.User or None, qr=None, seen=time.time())
 
         def on_connected(_c: Any, _event: Any) -> None:
-            _set_for(client, status="on", qr=None, error=None)
+            _clear_pairing()  # ya quedó vinculado: se olvida el código/número a medio vincular
+            _set_for(client, status="on", qr=None, pair_code=None, error=None)
             logger.info("WhatsApp vinculado y conectado: Keizo ya puede enviar el código y los avisos.")
             _spawn(_send_pending)  # lo que quedó esperando mientras terminaba de conectar (p. ej. la bienvenida)
             _spawn(_save_soon)  # respalda la sesión en la base para que sobreviva a los reinicios
             _start_saver()  # y la sigue respaldando cada pocos minutos
 
         def on_logged_out(_c: Any, _event: Any) -> None:
-            _set_for(client, status="off", qr=None, number=None, error="El WhatsApp se desvinculó desde el teléfono.")
+            _clear_pairing()
+            _set_for(client, status="off", qr=None, pair_code=None, number=None, error="El WhatsApp se desvinculó desde el teléfono.")
             with _lock:
                 _pending.clear()  # nada pendiente sale por una vinculación nueva
             logger.warning("El WhatsApp de Keizo se desvinculó desde el teléfono.")
@@ -354,14 +410,14 @@ def _run(client: Any) -> None:
         with _lock:
             if _client is client:
                 _client = None
-                if _state["status"] in ("on", "starting", "qr"):
-                    _state.update(status="off", qr=None)
+                if _state["status"] in ("on", "starting", "qr", "code"):
+                    _state.update(status="off", qr=None, pair_code=None)
 
 
 def paired_number() -> str | None:
     """El número recién vinculado aunque WhatsApp todavía esté terminando de conectar (unos segundos tras escanear)."""
     with _lock:
-        if _client is None or _state["status"] not in ("qr", "starting", "on") or _stale():
+        if _client is None or _state["status"] not in ("qr", "starting", "code", "on") or _stale():
             return None
         if _state["status"] == "qr" and _state["qr"]:
             return None  # el QR sigue en pantalla: todavía nadie lo escaneó
@@ -426,7 +482,8 @@ def stop() -> None:
     with _lock:
         client, _client = _client, None
         was_on = _state["status"] == "on"
-        _state.update(status="off", qr=None)
+        _state.update(status="off", qr=None, pair_code=None)
+    _clear_pairing()
     if was_on:
         save_session()  # última copia a la base antes de apagar, por si el disco se borra
     if client is not None:

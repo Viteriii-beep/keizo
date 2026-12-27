@@ -130,14 +130,23 @@
   //     Se pide el nuevo cada 2 s y, al vincularse, la página se actualiza sola.
   var waLink = document.querySelector("[data-wa-link]");
   var waLinkState = waLink && waLink.getAttribute("data-wa-status");
-  if (waLink && (waLinkState === "qr" || waLinkState === "starting")) {
+  if (waLink && (waLinkState === "qr" || waLinkState === "starting" || waLinkState === "code")) {
     var qrImg = waLink.querySelector("[data-wa-qr]"), qrWait = waLink.querySelector("[data-wa-qr-wait]"), qrAt = null;
+    var codeEl = waLink.querySelector("[data-wa-code]");
     var pollLink = function () {
       fetch(waLink.getAttribute("data-wa-link"), { credentials: "same-origin", cache: "no-store" })
         .then(function (response) { return response.ok ? response.json() : null; })
         .then(function (state) {
           if (!state) return;
-          if (state.status !== "qr" && state.status !== "starting") { location.reload(); return; }
+          var pairing = state.status === "qr" || state.status === "starting" || state.status === "code";
+          if (!pairing) { location.reload(); return; }  // conectado, vencido o con error: refresca la tarjeta
+          if (state.status === "code") {  // vinculación por número: mostrar el código cuando llegue
+            if (state.pair_code) {
+              if (codeEl) { if (codeEl.textContent !== state.pair_code) codeEl.textContent = state.pair_code; }
+              else { location.reload(); return; }  // llegó el código y aún se mostraba «pidiendo…»
+            }
+            return;
+          }
           if (state.qr && state.qr_at !== qrAt && qrImg) {
             qrAt = state.qr_at;
             qrImg.src = "/admin/whatsapp/qr.svg?t=" + encodeURIComponent(String(qrAt));

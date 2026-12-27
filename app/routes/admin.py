@@ -158,6 +158,22 @@ def whatsapp_link(request: Request, credentials: Credentials) -> RedirectRespons
     return RedirectResponse("/admin#whatsapp", status_code=303)
 
 
+@router.post("/admin/whatsapp/codigo")
+def whatsapp_pair_code(request: Request, credentials: Credentials, phone: TextForm = "") -> RedirectResponse:
+    """Vincula por número: WhatsApp da un código para «Vincular con número de teléfono» (sin escanear QR)."""
+    if _authorized(request, credentials):
+        digits = "".join(c for c in phone if c.isdigit())
+        if digits:
+            wa_link.start_phone(digits)
+            # Se espera un momento a que WhatsApp entregue el código, para mostrarlo ya en la página.
+            for _ in range(30):  # hasta ~15 s
+                state = wa_link.status()
+                if state.get("pair_code") or state["status"] in ("on", "error"):
+                    break
+                time.sleep(0.5)
+    return RedirectResponse("/admin#whatsapp", status_code=303)
+
+
 @router.post("/admin/whatsapp/desvincular")
 def whatsapp_unlink(request: Request, credentials: Credentials) -> RedirectResponse:
     if _authorized(request, credentials):
@@ -171,7 +187,13 @@ def whatsapp_link_state(request: Request, credentials: Credentials) -> JSONRespo
     if not _can_see_link(request, credentials):
         return JSONResponse({"error": "no autorizado"}, status_code=401)
     state = wa_link.status()
-    body = {"status": state["status"], "qr": bool(state["qr"]), "qr_at": state["qr_at"], "error": state["error"]}
+    body = {
+        "status": state["status"],
+        "qr": bool(state["qr"]),
+        "qr_at": state["qr_at"],
+        "error": state["error"],
+        "pair_code": state.get("pair_code") or None,
+    }
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
