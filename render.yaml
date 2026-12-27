@@ -1,0 +1,29 @@
+# Despliegue en Render (plan gratuito). En Render: New → Blueprint → elige este repositorio.
+services:
+  - type: web
+    name: kaizo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_NAME
+        value: Keizo
+      # URL de tu base MySQL gratuita en TiDB Cloud (se ve con MySQL Workbench), por ejemplo:
+      # mysql://usuario:clave@gateway01.us-east-1.prod.aws.tidbcloud.com:4000/kaizo
+      - key: DATABASE_URL
+        sync: false
+      # La dirección pública final, por ejemplo https://kaizo.onrender.com o tu dominio.
+      - key: PUBLIC_URL
+        sync: false
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: SECURE_COOKIES
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"

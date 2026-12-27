@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kaizo-agent"
+dynamic = ["version"]
+description = "Agente de protección en tiempo real para webs y APIs: bloquea ataques antes de que lleguen a tu app."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "Keizo" }]
+keywords = ["security", "waf", "asgi", "wsgi", "fastapi", "flask", "django", "proxy"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Framework :: FastAPI",
+    "Topic :: Security",
+    "Topic :: Internet :: WWW/HTTP :: WSGI :: Middleware",
+]
+# El núcleo no tiene dependencias: se instala en cualquier proyecto sin conflictos.
+dependencies = []
+
+[project.optional-dependencies]
+proxy = ["httpx>=0.27", "uvicorn>=0.30"]
+dev = ["pytest>=8.3", "httpx>=0.27", "uvicorn>=0.30", "starlette>=0.40"]
+
+[project.scripts]
+kaizo-agent = "kaizo_agent.cli:main"
+
+[tool.hatch.version]
+path = "src/kaizo_agent/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kaizo_agent"]
+
+[tool.ruff]
+extend = "../pyproject.toml"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

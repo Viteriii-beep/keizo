@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block body %}
+{% set attacks_a = [("Inyección SQL", "bolt"), ("XSS", "code"), ("Robo de archivos", "doc"), ("Log4Shell", "alert"), ("Fuerza bruta", "key"), ("Robots de ataque", "ban"), ("Ejecución de comandos", "terminal"), ("SSRF", "server")] %}
+{% set attacks_b = [("Archivos .env expuestos", "lock"), ("Inyección de plantillas", "code"), ("XXE", "doc"), ("Exceso de peticiones", "pulse"), ("Escáneres como sqlmap", "search"), ("Exploits conocidos", "alert"), ("Path traversal", "doc"), ("Shellshock", "terminal")] %}
+<main>
+  <!-- Héroe -->
+  <section class="hero" id="analizar">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow fade-up"><span class="eyebrow-dot">{{ icon("shield-check", 13, 2.6) }}</span>Protección en tiempo real para tu web</span>
+        <h1 class="display fade-up fade-up-2">Tu web,<br><span class="gradient-text">blindada.</span></h1>
+        <p class="lead fade-up fade-up-3">Analiza gratis la seguridad de tu web en segundos. Y si quieres, {{ app_name }} bloquea los ataques las 24 horas y te muestra cada uno en tu panel.</p>
+
+        <form class="glass scan-box fade-up fade-up-4" method="post" action="/scan" data-loading="Analizando…">
+          <label class="visually-hidden" for="domain">Dominio de tu web</label>
+          <div class="input-group">
+            <div class="input-icon">
+              {{ icon("globe", 20) }}
+              <input class="input" id="domain" name="domain" type="text" inputmode="url" autocomplete="url"
+                     autocapitalize="none" spellcheck="false" placeholder="minegocio.com" value="{{ domain or '' }}" required>
+            </div>
+            <button class="btn" type="submit">{{ icon("search", 18, 2.4) }} Analizar gratis</button>
+          </div>
+          <p class="footnote center mt-1" data-loading-note hidden>Revisando tu web… puede tardar hasta 30 segundos.</p>
+        </form>
+        {% if error %}<div class="alert alert-error scan-box" role="alert">{{ icon("alert", 18) }}<span>{{ error }}</span></div>{% endif %}
+
+        <div class="trust fade-up fade-up-4">
+          <span>{{ icon("check", 16, 2.6) }} Sin registrarte</span>
+          <span>{{ icon("check", 16, 2.6) }} Resultado en segundos</span>
+          <span>{{ icon("check", 16, 2.6) }} 100 % gratis</span>
+        </div>
+      </div>
+
+      <div class="fade-up fade-up-3" aria-hidden="true">
+        <div class="radar">
+          <div class="radar-ring radar-ring-1"></div>
+          <div class="radar-ring radar-ring-2"></div>
+          <div class="radar-ring radar-ring-3"></div>
+          <div class="radar-ring radar-ring-4"></div>
+          <div class="radar-sweep"></div>
+          <span class="blip blip-1"></span>
+          <span class="blip blip-2"></span>
+          <span class="blip blip-3"></span>
+          <div class="radar-pulse"></div>
+          <div class="radar-pulse radar-pulse-2"></div>
+          <div class="radar-core">{{ icon("shield-check", 64, 1.8) }}</div>
+          <div class="glass radar-tag radar-tag-1"><span class="dot"></span>Revisando cada visita</div>
+          <div class="glass radar-tag radar-tag-2"><span class="dot"></span>Protegida las 24 horas</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cifras -->
+  <section class="section-tight">
+    <div class="container">
+      <div class="glass stats" data-reveal>
+        <div class="stat"><div class="stat-value"><span data-count="143">143</span>/143</div><div class="stat-label">ataques de prueba bloqueados</div></div>
+        <div class="stat"><div class="stat-value">0</div><div class="stat-label">visitas normales bloqueadas por error</div></div>
+        <div class="stat"><div class="stat-value">&lt;1 ms</div><div class="stat-label">de espera extra por visita</div></div>
+        <div class="stat"><div class="stat-value" data-count="15">15</div><div class="stat-label">tipos de amenaza detectados</div></div>
+      </div>
+      <p class="footnote center mt-2">Resultados de la batería de pruebas interna de {{ app_name }}. Ningún sistema es infalible, pero cada capa reduce el riesgo.</p>
+    </div>
+  </section>
+
+  <!-- Qué incluye -->
+  <section class="section" id="proteccion">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <span class="kicker">Todo en un solo lugar</span>
+        <h2 class="title">Seguridad que se ve. <span class="dim">Y se entiende.</span></h2>
+        <p class="lead">Sin pantallas confusas ni términos técnicos. {{ app_name }} te dice qué pasa en tu web, en palabras simples.</p>
+      </div>
+
+      <div class="bento">
+        <article class="glass bento-card bento-feature span-4 lift" data-reveal>
+          {{ tile("shield-check", "gradient", 24, "tile-lg") }}
+          <h3>Un agente que bloquea los ataques antes de que lleguen</h3>
+          <p>Se instala en tu web en un minuto y revisa cada visita. Lo peligroso se detiene al instante; tus clientes no notan nada.</p>
+          <div class="mini-feed">
+            <div class="mini-feed-row">{{ tile("eye", "blue", 15) }}<span class="label">Revisa cada visita antes de que llegue a tu web</span></div>
+            <div class="mini-feed-row">{{ tile("ban", "sky", 15) }}<span class="label">Detiene robots y escáneres automáticos</span></div>
+            <div class="mini-feed-row">{{ tile("key", "deep", 15) }}<span class="label">Frena a quien intenta adivinar contraseñas</span></div>
+          </div>
+        </article>
+        <article class="glass bento-card span-2 lift" data-reveal data-delay="80">
+          {{ tile("search", "blue", 22, "tile-lg") }}
+          <h3>Análisis gratis</h3>
+          <p>Nota de A a F, cada problema explicado y cómo arreglarlo. En segundos y sin registrarte.</p>
+        </article>
+        <article class="glass bento-card span-2 lift" data-reveal>
+          {{ tile("chart", "cyan", 22, "tile-lg") }}
+          <h3>Panel en vivo</h3>
+          <p>Cada ataque detenido, de dónde vino y qué intentó. La prueba de que estás protegido.</p>
+        </article>
+        <article class="glass bento-card span-2 lift" data-reveal data-delay="80">
+          {{ tile("key", "orange", 22, "tile-lg") }}
+          <h3>Fuerza bruta, bajo control</h3>
+          <p>Quien intenta adivinar contraseñas en tu login queda bloqueado automáticamente.</p>
+        </article>
+        <article class="glass bento-card span-2 lift" data-reveal data-delay="160">
+          {{ tile("bolt", "green", 22, "tile-lg") }}
+          <h3>Rápido de verdad</h3>
+          <p>Menos de un milisegundo por visita. Tu web sigue igual de rápida.</p>
+        </article>
+        <article class="glass bento-card span-3 lift" data-reveal>
+          {{ tile("seal", "sky", 22, "tile-lg") }}
+          <h3>Sello de confianza</h3>
+          <p>Muestra en tu web que estás protegido. Se actualiza solo con los ataques bloqueados y da confianza a tus clientes.</p>
+        </article>
+        <article class="glass bento-card span-3 lift" data-reveal data-delay="80">
+          {{ tile("server", "deep", 22, "tile-lg") }}
+          <h3>Funciona con tu web</h3>
+          <p>FastAPI, Flask y Django con una línea de código. WordPress, PHP, Node y cualquier otra, en modo proxy.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cinta de ataques -->
+  <section class="section-tight" aria-label="Ataques que bloquea">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <span class="kicker">Lo que detenemos</span>
+        <h2 class="title">Bloqueado antes de tocar tu web.</h2>
+      </div>
+    </div>
+    <div class="marquee" data-reveal>
+      <div class="marquee-track">
+        {% for _ in range(2) %}{% for name, ico in attacks_a %}<span class="chip">{{ icon(ico, 16, 2.2) }}{{ name }}</span>{% endfor %}{% endfor %}
+      </div>
+    </div>
+    <div class="marquee marquee-reverse mt-2" data-reveal>
+      <div class="marquee-track">
+        {% for _ in range(2) %}{% for name, ico in attacks_b %}<span class="chip">{{ icon(ico, 16, 2.2) }}{{ name }}</span>{% endfor %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Cómo funciona -->
+  <section class="section" id="como-funciona">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <span class="kicker">Cómo funciona</span>
+        <h2 class="title">Protegido en <span class="dim">tres pasos.</span></h2>
+      </div>
+      <div class="steps">
+        <article class="glass step lift" data-reveal><div class="step-num">1</div><h3>Analiza tu web</h3><p>Descubre qué está mal y cómo arreglarlo, explicado en palabras simples.</p></article>
+        <article class="glass step lift" data-reveal data-delay="100"><div class="step-num">2</div><h3>Conecta el agente</h3><p>Una línea de código, o un comando si tu web no es Python. Listo en un minuto.</p></article>
+        <article class="glass step lift" data-reveal data-delay="200"><div class="step-num">3</div><h3>Mira los ataques bloqueados</h3><p>Tu panel muestra en vivo cada ataque que {{ app_name }} detuvo por ti.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Instalación -->
+  <section class="section-tight">
+    <div class="container grid-2">
+      <div data-reveal>
+        <span class="kicker">Para desarrolladores</span>
+        <h2 class="title">Una línea. <span class="dim">Cero complicaciones.</span></h2>
+        <p class="lead mt-3">El agente no tiene dependencias, funciona con los frameworks más usados y nunca tumba tu web: si algo falla en él, la visita pasa igual.</p>
+        <ul class="benefits">
+          <li>{{ tile("check", "green", 14) }}<span><strong>Modo monitor</strong>Observa unos días sin bloquear nada, para confirmar que no afecta a clientes reales.</span></li>
+          <li>{{ tile("check", "green", 14) }}<span><strong>Privado por diseño</strong>Tus claves se guardan cifradas y nunca se muestran dos veces.</span></li>
+        </ul>
+      </div>
+      <div class="glass window lift" data-reveal data-delay="120">
+        <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">main.py</span></div>
+<pre><code><span class="tok-c"># pip install kaizo-agent</span>
+<span class="tok-k">from</span> kaizo_agent <span class="tok-k">import</span> KaizoMiddleware
+
+app.<span class="tok-f">add_middleware</span>(
+    KaizoMiddleware,
+    api_key=<span class="tok-s">"kz_…"</span>,
+)
+<span class="tok-c"># Listo: tu web ya está protegida.</span></code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Llamado final -->
+  <section class="section">
+    <div class="container">
+      <div class="glass cta glow-border" data-reveal>
+        <h2 class="title">Tu web merece estar <span class="dim">protegida hoy.</span></h2>
+        <p class="lead">Empieza con un análisis gratis. Cuando quieras, activa la protección en tiempo real.</p>
+        <div class="input-group mx-auto narrow">
+          <a class="btn btn-lg btn-block" href="/registro">{{ icon("shield-check", 20, 2.2) }} Proteger mi web gratis</a>
+          <a class="btn btn-lg btn-glass btn-block" href="#analizar">{{ icon("search", 20, 2.2) }} Analizar primero</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,15 @@
+{# Recién conectado (por QR, PIN o al activar el WhatsApp de Keizo): la confirmación aparece donde estaba la
+   tarjeta y a los pocos segundos se va sola (app.js, 4h). Queda el indicador junto al reloj. Variables: wa. #}
+{% from "partials/ui.html" import icon %}
+{% set via = "SMS" if wa.channel == "sms" else "WhatsApp" %}
+<section class="wa is-success" data-wa-celebrate role="status" aria-live="polite">
+  <div class="wa-done">
+    <span class="wa-done-check" aria-hidden="true">{{ icon("check", 34, 2.6) }}</span>
+    <h3 class="wa-done-title">¡{{ via }} conectado!</h3>
+    <p class="wa-done-text">Desde ahora Keizo te avisa al instante en <strong>{{ wa.number }}</strong> si atacan tu web o si se cae.</p>
+    <ul class="wa-perks wa-done-perks">
+      <li>{{ icon("bolt", 15, 2) }}Alertas en tiempo real activadas</li>
+      <li>{{ icon("shield-check", 15, 2) }}Vigilancia 24/7</li>
+    </ul>
+  </div>
+</section>

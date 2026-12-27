@@ -1,0 +1,130 @@
+{% from "partials/ui.html" import icon, logo %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#050507">
+  <title>{% block title %}{{ app_name }} · Tu web, protegida{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ app_name }} analiza gratis la seguridad de tu web y la protege en tiempo real contra ataques, robots y fuerza bruta.{% endblock %}">
+  <meta property="og:title" content="{{ app_name }} · Tu web, protegida">
+  <meta property="og:description" content="Análisis de seguridad gratis y protección en tiempo real para tu web.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ app_name }}">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="{{ public_url }}{{ request.url.path if request else '' }}">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ app_name }} · Tu web, protegida">
+  <meta name="twitter:description" content="Análisis de seguridad gratis y protección en tiempo real para tu web.">
+  <link rel="canonical" href="{{ public_url }}{{ request.url.path if request else '' }}">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "{{ app_name }}",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Web",
+    "url": "{{ public_url }}/",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "description": "Análisis de seguridad gratis y protección en tiempo real para tu web contra ataques, robots y fuerza bruta."
+  }
+  </script>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v={{ version }}">
+  <script src="/static/app.js?v={{ version }}" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body data-track="{% block track %}on{% endblock %}">
+  <div class="backdrop" aria-hidden="true">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="aurora aurora-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="/" aria-label="{{ app_name }}, inicio">
+        {{ logo(32, "nav") }}{{ app_name }}
+      </a>
+      <nav class="nav-links" aria-label="Principal">
+        {% if user %}
+          {% set ps = plan_state(user) %}
+          {% set days = ps.days_left ~ (" día" if ps.days_left == 1 else " días") %}
+          <a class="nav-link hide-xs" href="/panel">Mis sitios</a>
+          {% if ps.paid %}
+            <a class="nav-pro" href="/cuenta/plan">{{ icon("seal", 15) }} Pro</a>
+          {% else %}
+            <a class="btn btn-sm nav-upgrade" href="/precios"><span>Activar Pro</span></a>
+          {% endif %}
+          <details class="account" data-account-menu>
+            <summary class="account-btn" aria-label="Tu cuenta">{{ user.email[:1] | upper }}</summary>
+            <div class="account-menu" role="menu">
+              <div class="account-head">
+                <span class="account-avatar" aria-hidden="true">{{ user.email[:1] | upper }}</span>
+                <div class="account-id">
+                  <span class="account-email">{{ user.email }}</span>
+                  <span class="account-plan">{% if ps.paid %}Plan Pro{% elif ps.trial %}Prueba Pro · quedan {{ days }}{% else %}Plan Gratis{% endif %}</span>
+                </div>
+              </div>
+              <a class="account-item" role="menuitem" href="/panel">{{ icon("shield", 17) }} Mis sitios</a>
+              <a class="account-item" role="menuitem" href="/cuenta/plan">{{ icon("seal", 17) }} Mi plan</a>
+              <form method="post" action="/salir"><button class="account-item" role="menuitem" type="submit">{{ icon("logout", 17) }} Salir</button></form>
+            </div>
+          </details>
+        {% else %}
+          <a class="nav-link hide-mobile" href="/#como-funciona">Cómo funciona</a>
+          <a class="nav-link" href="/precios">Precios</a>
+          <a class="nav-link" href="/entrar">Entrar</a>
+          <a class="btn btn-sm" href="/registro"><span class="label-long">Empezar gratis</span><span class="label-short">Empezar</span></a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% block body %}
+  <main class="container page">
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <a class="brand" href="/">{{ logo(30, "foot") }}{{ app_name }}</a>
+        <p class="mt-2">Protección en tiempo real para webs y apps. Analiza, bloquea y mira cada ataque detenido.</p>
+      </div>
+      <div>
+        <h4>Producto</h4>
+        <ul>
+          <li><a href="/#analizar">Análisis gratis</a></li>
+          <li><a href="/#proteccion">Agente de protección</a></li>
+          <li><a href="/#como-funciona">Cómo funciona</a></li>
+          <li><a href="/precios">Precios</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Cuenta</h4>
+        <ul>
+          <li><a href="/registro">Crear cuenta</a></li>
+          <li><a href="/entrar">Entrar</a></li>
+          <li><a href="/panel">Mis sitios</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Confianza</h4>
+        <ul>
+          <li><p>Contraseñas cifradas con scrypt</p></li>
+          <li><p>Análisis profundo solo con dominio verificado</p></li>
+          <li><p>Sin rastreadores de terceros</p></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© {{ app_name }}. Todos los derechos reservados.</span>
+      <span>Ningún sistema es infalible: {{ app_name }} detecta, bloquea lo conocido y te avisa rápido.</span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{# Aviso para pasarse a Pro (en prueba o en plan Gratis). Necesita: user y trial_notice.
+   Durante la prueba sale una sola vez, al principio (trial_notice); luego ya no vuelve a molestar. #}
+{% from "partials/ui.html" import tile, icon %}
+{% set ps = plan_state(user) %}
+{% if not ps.paid and (not ps.trial or trial_notice) %}
+<div class="glass plan-banner fade-up">
+  {{ tile("seal", "gradient", 18, "tile-lg") }}
+  <p class="plan-banner-text">
+    {% if ps.trial %}
+      <strong>Tu prueba Pro termina en {{ ps.days_left }} {{ "día" if ps.days_left == 1 else "días" }}.</strong>
+      Mantén tus 10 sitios, 90 días de historial y la exportación a Excel por solo {{ ps.price }} USD al mes.
+    {% else %}
+      <strong>Estás en el plan Gratis.</strong>
+      Protege hasta 10 sitios y guarda 90 días de historial por solo {{ ps.price }} USD al mes.
+    {% endif %}
+  </p>
+  <a class="btn btn-sm" href="/precios">{{ icon("card", 16) }} Activar Pro</a>
+</div>
+{% endif %}

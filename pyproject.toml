@@ -1,0 +1,68 @@
+[project]
+name = "kaizo"
+version = "0.12.19"
+description = "Keizo: análisis de seguridad y protección en tiempo real para webs."
+requires-python = ">=3.11"
+readme = "README.md"
+license = { text = "Proprietary" }
+
+# Las dependencias de ejecución están fijadas en requirements.txt (lo que usa el servidor).
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",   # pycodestyle + pyflakes
+    "I",             # orden de imports
+    "B",             # errores probables (bugbear)
+    "UP",            # sintaxis moderna
+    "SIM",           # simplificaciones
+    "S",             # seguridad (bandit)
+    "RUF",           # reglas propias de ruff
+    "C4",            # comprensiones
+    "PIE",
+    "RET",
+    "N",             # nombres
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # textos en español con caracteres como "·" o "…"
+    "S101",                        # assert se usa para invariantes y en pruebas
+    "RET504",
+    "SIM105",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "N802", "E402"]
+"agent/tests/**" = ["S", "N802"]
+"agent/src/kaizo_agent/samples.py" = ["E501"]
+"app/scanner/checks.py" = ["S310"]
+# Plantillas HTML/SVG en línea: dividirlas empeoraría la lectura.
+"agent/src/kaizo_agent/response.py" = ["E501"]
+"app/services/protection.py" = ["E501"]
+"app/web.py" = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Form", "fastapi.Header"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+no_implicit_optional = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+plugins = []
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "agent.tests.*"]
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

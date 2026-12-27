@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Confirmar {{ site.domain }} · {{ app_name }}{% endblock %}
+{% block content %}
+<a class="back" href="/panel/sitios/{{ site.id }}">{{ icon("chevron", 16) }} {{ site.domain }}</a>
+<div class="page-head fade-up">
+  <div>
+    <span class="eyebrow"><span class="eyebrow-dot">{{ icon("seal", 12, 2.6) }}</span>Último paso</span>
+    <h1 class="mt-3">Confirma que {{ site.domain }} es tuya</h1>
+    <p class="lead mt-1">Un solo paso, sin tocar código. Así nadie más puede usar tu web en {{ app_name }}{% if platform and platform.key != "web" %}, y te mostramos cómo hacerlo en {{ platform.name }}{% endif %}.</p>
+  </div>
+</div>
+{% include "partials/verification.html" %}
+{% endblock %}

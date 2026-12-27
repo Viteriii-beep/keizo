@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block title %}Mis sitios · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head fade-up">
+  <div>
+    <span class="eyebrow"><span class="eyebrow-dot">{{ icon("user", 12, 2.6) }}</span>{{ user.email }}</span>
+    <h1 class="mt-3">Mis sitios</h1>
+  </div>
+  {% set ps = plan_state(user) %}
+  <div class="plan-strip">
+    <span class="pill {{ 'pill-blue' if plan.key == 'pro' else 'pill-gray' }}">{{ "Prueba Pro" if ps.trial else "Plan " ~ plan.name }} · {{ sites|length }} de {{ plan.max_sites }} sitios</span>
+    <a class="btn btn-glass btn-sm" href="/cuenta/plan">Mi plan</a>
+  </div>
+</div>
+{% include "partials/plan_banner.html" %}
+
+{% if error %}<div class="alert alert-error" role="alert">{{ icon("alert", 18) }}<span>{{ error }}</span></div>{% endif %}
+
+<div class="site-grid">
+  {% for item in sites %}
+  {% set site = item.site %}
+  {% set down = site.monitor_status == "down" %}
+  <a class="glass site-card lift fade-up" href="/panel/sitios/{{ site.id }}">
+    <div class="site-card-head">
+      {% if down %}{{ tile("alert", "red", 20, "tile-lg") }}
+      {% elif item.online %}{{ tile("shield-check", "green", 20, "tile-lg") }}
+      {% elif site.agent_last_seen_at %}{{ tile("shield", "orange", 20, "tile-lg") }}
+      {% elif site.monitor_status == "up" %}{{ tile("pulse", "green", 20, "tile-lg") }}
+      {% else %}{{ tile("link", "gradient", 20, "tile-lg") }}{% endif %}
+      <div class="row-body">
+        <div class="site-card-domain">{{ site.domain }}</div>
+        <div class="site-card-meta mt-1">
+          {% if down %}<span class="pill pill-red"><span class="status-dot live"></span> Web caída</span>
+          {% elif item.online %}<span class="pill pill-green"><span class="status-dot live"></span> Protegiendo ahora</span>
+          {% elif site.agent_last_seen_at %}<span class="pill pill-gray">Agente desconectado</span>
+          {% elif site.monitor_status == "up" %}<span class="pill pill-green"><span class="status-dot live"></span> Vigilando 24/7</span>
+          {% elif site.verified_at %}<span class="pill pill-orange">Falta conectar el agente</span>
+          {% else %}<span class="pill pill-gray">Revisando tu web</span>{% endif %}
+          {% if item.platform and item.platform.key != "web" %}<span class="site-card-platform">{{ item.platform.name }}</span>{% endif %}
+          {% if not site.verified_at %}<span class="site-card-todo">Falta confirmar</span>{% endif %}
+        </div>
+      </div>
+      <span class="chevron">{{ icon("chevron", 18) }}</span>
+    </div>
+    <div class="site-card-foot">
+      {% if not site.agent_last_seen_at and item.uptime %}
+      <span>Disponibilidad 24 h</span>
+      <span class="site-card-number">{{ item.uptime }}</span>
+      {% else %}
+      <span>Bloqueados hoy</span>
+      <span class="site-card-number">{{ item.blocked_today|miles }}</span>
+      {% endif %}
+    </div>
+  </a>
+  {% endfor %}
+
+  <form class="glass site-card glow-border fade-up" method="post" action="/panel/sitios" data-once>
+    <div class="site-card-head">
+      {{ tile("link", "gradient", 20, "tile-lg") }}
+      <div class="row-body">
+        <div class="site-card-domain">{{ "Conecta tu web" if not sites else "Conectar otra web" }}</div>
+        <p class="footnote mt-1">Pega el link y la conectamos al instante.</p>
+      </div>
+    </div>
+    <label class="visually-hidden" for="new-domain">Link de tu web</label>
+    <input class="input" id="new-domain" name="domain" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="https://tuweb.com" value="{{ link }}" required>
+    <button class="btn btn-block" type="submit">Conectar</button>
+  </form>
+</div>
+{% endblock %}

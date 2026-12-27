@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ title }} · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="glass card glow-border narrow center mt-5 fade-up">
+  <span class="tile tile-xl tile-{{ color or 'gradient' }}">{{ icon(icon_name or "shield", 30) }}</span>
+  <h1 class="subtitle">{{ title }}</h1>
+  <p class="muted mt-2 mb-4">{{ message }}</p>
+  {% if link %}<a class="btn" href="{{ link }}">{{ link_text }}</a>{% endif %}
+</section>
+{% endblock %}

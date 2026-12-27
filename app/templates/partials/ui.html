@@ -1,0 +1,110 @@
+{# Componentes reutilizables de la interfaz. #}
+
+{# Logotipo de Keizo: escudo con una K geométrica sobre un ícono estilo app (esquinas continuas). #}
+{% macro logo(size=32, uid="lg") -%}
+<svg class="logo-mark" width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64" role="img" aria-label="{{ app_name }}">
+  <defs>
+    <linearGradient id="{{ uid }}-bg" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8fdcff"/><stop offset=".42" stop-color="#2f9bff"/><stop offset="1" stop-color="#0a4fd6"/>
+    </linearGradient>
+    <linearGradient id="{{ uid }}-hl" x1="32" y1="0" x2="32" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="{{ uid }}-k" x1="26" y1="22" x2="40" y2="43" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1a8cff"/><stop offset="1" stop-color="#0a4fd6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#{{ uid }}-bg)"/>
+  <rect width="64" height="64" rx="15" fill="url(#{{ uid }}-hl)"/>
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="1.5"/>
+  <path d="M32 11.5 49 17.8v12.6c0 10.6-7.2 18.1-17 21.6-9.8-3.5-17-11-17-21.6V17.8Z" fill="#fff"/>
+  <path d="M26.6 23.2v18.6M38.2 23.6l-9.5 9.2M30.7 31l7.8 10.8" fill="none" stroke="url(#{{ uid }}-k)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+{%- endmacro %}
+
+{% macro icon(name, size=20, stroke=1.8) -%}
+<svg class="icon" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="{{ stroke }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icons[name]|safe }}</svg>
+{%- endmacro %}
+
+{% macro tile(name, color="blue", size=18, cls="") -%}
+<span class="tile tile-{{ color }}{% if cls %} {{ cls }}{% endif %}">{{ icon(name, size) }}</span>
+{%- endmacro %}
+
+{% macro severity_tile(severity) -%}
+{%- set colors = {"critical": "red", "high": "orange", "medium": "orange", "low": "gray", "info": "blue"} -%}
+{%- set names = {"critical": "alert", "high": "alert", "medium": "alert", "low": "eye", "info": "doc"} -%}
+{{ tile(names[severity], colors[severity], 17) }}
+{%- endmacro %}
+
+{% macro pill(severity) -%}
+<span class="pill pill-{{ severity }}">{{ severity_labels[severity] }}</span>
+{%- endmacro %}
+
+{% macro ring(score, grade) -%}
+{%- set circumference = 326.73 -%}
+<div class="ring ring-{{ grade|lower }}" role="img" aria-label="Calificación {{ grade }}, {{ score }} de 100">
+  <svg viewBox="0 0 120 120">
+    <circle class="ring-track" cx="60" cy="60" r="52" fill="none" stroke-width="9"></circle>
+    <circle class="ring-progress" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-linecap="round"
+            stroke-dasharray="{{ (score / 100 * circumference)|round(1) }} {{ circumference }}"></circle>
+  </svg>
+  <div class="ring-label"><span class="ring-grade">{{ grade }}</span><span class="ring-score">{{ score }} de 100</span></div>
+</div>
+{%- endmacro %}
+
+{% macro kpi(label, value, sub="", color="", icon_name="", count=none) -%}
+<div class="glass kpi{% if color %} kpi-{{ color }}{% endif %}" data-reveal>
+  <div class="kpi-label">{% if icon_name %}{{ icon(icon_name, 16) }}{% endif %}{{ label }}</div>
+  <div class="kpi-value"{% if count is not none %} data-count="{{ count }}"{% endif %}>{{ value }}</div>
+  {% if sub %}<div class="kpi-sub">{{ sub }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro meter(pct, gid="m") -%}
+<svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+  <defs><linearGradient id="{{ gid }}" x1="0" x2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0a84ff"/></linearGradient></defs>
+  <rect class="meter-track" width="100" height="8" rx="4"></rect>
+  <rect width="{{ [pct, 3]|max }}" height="8" rx="4" fill="url(#{{ gid }})"></rect>
+</svg>
+{%- endmacro %}
+
+{% macro copy_block(id, text, wrap=false) -%}
+<div class="code-block{% if wrap %} code-block-wrap{% endif %}">
+  <pre><code id="{{ id }}">{{ text }}</code></pre>
+  <button type="button" class="copy-btn" data-copy="{{ id }}">Copiar</button>
+</div>
+{%- endmacro %}
+
+{% macro copy_row(id, label, value) -%}
+<div class="copy-row">
+  <span class="copy-row-label">{{ label }}</span>
+  <code class="copy-row-value" id="{{ id }}">{{ value }}</code>
+  <button type="button" class="copy-btn copy-btn-inline" data-copy="{{ id }}">Copiar</button>
+</div>
+{%- endmacro %}
+
+{% macro bar_chart(points, max_value, key="value", key2=none, label="", gid="c") -%}
+{%- set w = 28 -%}
+<svg class="chart" viewBox="0 0 {{ points|length * w }} 132" role="img" aria-label="{{ label }}">
+  <defs>
+    <linearGradient id="{{ gid }}-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64d2ff"/><stop offset="1" stop-color="#0a84ff"/></linearGradient>
+    <linearGradient id="{{ gid }}-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bdeeff"/><stop offset="1" stop-color="#4cc3f5"/></linearGradient>
+    <linearGradient id="{{ gid }}-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset="1" stop-color="#ff375f"/></linearGradient>
+  </defs>
+  {% for line in [27, 54, 81] %}<line class="chart-axis" x1="0" y1="{{ line }}" x2="{{ points|length * w }}" y2="{{ line }}" stroke-dasharray="2 4"></line>{% endfor %}
+  {% for p in points %}
+    {%- set x = loop.index0 * w -%}
+    {%- set h1 = (p[key] / max_value * 104)|round(1) -%}
+    {% if key2 %}
+      {%- set h2 = (p[key2] / max_value * 104)|round(1) -%}
+      <rect class="chart-bar" x="{{ x + 4 }}" y="{{ 108 - h1 }}" width="9" height="{{ [h1, 1]|max }}" rx="3" fill="url(#{{ gid }}-a)"><title>{{ p.label }}: {{ p[key] }}</title></rect>
+      <rect class="chart-bar" x="{{ x + 15 }}" y="{{ 108 - h2 }}" width="9" height="{{ [h2, 1]|max }}" rx="3" fill="url(#{{ gid }}-b)"><title>{{ p.label }}: {{ p[key2] }}</title></rect>
+    {% else %}
+      <rect class="chart-bar" x="{{ x + 6 }}" y="{{ 108 - h1 }}" width="16" height="{{ [h1, 1]|max }}" rx="4" fill="url(#{{ gid }}-r)"><title>{{ p.label }}: {{ p[key] }}</title></rect>
+    {% endif %}
+    {% if loop.index0 % 2 == 0 %}<text class="chart-label" x="{{ x + 14 }}" y="126" text-anchor="middle">{{ p.label }}</text>{% endif %}
+  {% endfor %}
+  <line class="chart-axis" x1="0" y1="108.5" x2="{{ points|length * w }}" y2="108.5"></line>
+</svg>
+{%- endmacro %}

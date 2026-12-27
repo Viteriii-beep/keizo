@@ -1,0 +1,160 @@
+{# Alertas por WhatsApp: arriba del Domo mientras el número no está conectado. Al conectarlo, esta tarjeta
+   desaparece y queda solo el indicador "WhatsApp activo" junto al reloj (partials/whatsapp_pill.html).
+   Variables: site, wa (services/whatsapp.py:panel_state). El código siempre llega al teléfono; nunca se
+   muestra aquí. #}
+{% from "partials/ui.html" import icon %}
+{% set sms = wa.channel == "sms" %}{# por SMS (desde el celular del dueño) o por WhatsApp #}
+<section class="wa is-{{ wa.state }}" id="whatsapp" data-wa aria-labelledby="wa-title">
+  <div class="wa-main">
+    <div class="wa-head">
+      <span class="wa-app" aria-hidden="true">{{ icon("chat", 24, 2) }}</span>
+      <div class="wa-head-text">
+        {% if wa.state == "activate" %}
+        <h3 class="wa-title" id="wa-title">Activa el WhatsApp de Keizo</h3>
+        <p class="wa-sub">Una sola vez: escanea este código con el WhatsApp que enviará las alertas.</p>
+        <p class="wa-sub-next">Luego conectamos automáticamente <span class="wa-num-chip">{{ wa.activate_pretty }}</span></p>
+        {% elif wa.state == "scan" %}
+        <h3 class="wa-title" id="wa-title">Escanea y conecta tu WhatsApp</h3>
+        <p class="wa-sub">Apunta la cámara de tu celular al código. Se abre WhatsApp con un mensaje listo para Keizo: solo toca <strong>Enviar</strong>.</p>
+        {% elif wa.state == "code" %}
+        <h3 class="wa-title" id="wa-title">{{ "Revisa tus mensajes" if sms else "Revisa tu WhatsApp" }}</h3>
+        <p class="wa-sub">Te enviamos un código de 6 dígitos {{ "por SMS " if sms }}a <strong>{{ wa.pending }}</strong>. Escríbelo aquí; vence en {{ wa.code_minutes }} minutos.</p>
+        {% else %}
+        <h3 class="wa-title" id="wa-title">Recibe los ataques en tu {{ "celular" if sms else "WhatsApp" }} <span class="pill pill-green">Gratis</span></h3>
+        <p class="wa-sub">Keizo te escribe al instante si atacan tu web o si se cae, y otra vez cuando todo vuelve a la normalidad.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if wa.notice %}<div class="alert alert-{{ {'error': 'error', 'info': 'info'}.get(wa.tone, 'success') }}" role="{{ 'alert' if wa.tone == 'error' else 'status' }}">{{ icon("alert" if wa.tone == "error" else ("chat" if wa.tone == "info" else "check"), 18) }}<span>{{ wa.notice }}</span></div>{% endif %}
+
+    {% if wa.state == "activate" %}
+    <ol class="wa-scan-steps">
+      <li><span class="wa-scan-num">1</span><span>Abre WhatsApp → <strong>Dispositivos vinculados</strong>.</span></li>
+      <li><span class="wa-scan-num">2</span><span>Toca <strong>Vincular un dispositivo</strong> y escanea el código.</span></li>
+      <li><span class="wa-scan-num">3</span><span>Listo: esta página sigue sola.</span></li>
+    </ol>
+    <p class="wa-scan-wait" data-wa-activate="/panel/whatsapp/activar/estado" role="status"><span class="wa-scan-dot" aria-hidden="true"></span><span>Esperando que escanees el código…</span></p>
+    <form method="post" action="/panel/whatsapp/conectar" data-wa-autosend hidden>
+      <input type="hidden" name="site" value="{{ site.id }}">
+      <input type="hidden" name="country" value="">
+      <input type="hidden" name="number" value="{{ wa.activate }}">
+    </form>
+    <div class="wa-code-meta"><a class="wa-link" href="/panel/sitios/{{ site.id }}#whatsapp">Cancelar</a></div>
+    <ul class="wa-perks">
+      <li>{{ icon("lock", 15, 2) }}Solo tú verás las alertas, en tiempo real</li>
+      <li>{{ icon("shield-check", 15, 2) }}Tus chats siguen siendo privados</li>
+    </ul>
+
+    {% elif wa.state == "scan" %}
+    <ol class="wa-guide">
+      <li>
+        <span class="wa-guide-num" aria-hidden="true">1</span>
+        <div class="wa-guide-text">
+          <b>Escanea el código</b>
+          <span>Usa la cámara de tu celular. ¿Estás en el celular? <a class="wa-link" href="{{ wa.wa_url }}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a></span>
+        </div>
+      </li>
+      <li>
+        <span class="wa-guide-num" aria-hidden="true">2</span>
+        <div class="wa-guide-text">
+          <b>Toca Enviar en WhatsApp</b>
+          <span>El mensaje ya va escrito. Al enviarlo confirmas que el número es tuyo.</span>
+        </div>
+      </li>
+      <li>
+        <span class="wa-guide-num" aria-hidden="true">3</span>
+        <div class="wa-guide-text">
+          <b>Listo</b>
+          <span>Esta página se actualiza sola y te llega la confirmación por WhatsApp.</span>
+        </div>
+      </li>
+    </ol>
+    <div class="wa-waiting">
+      <p class="wa-waiting-text" data-wa-wait="/panel/whatsapp/estado" data-wa-done="/panel/sitios/{{ site.id }}?wa=conectado#en-vivo" role="status"><span class="wa-scan-dot" aria-hidden="true"></span><span>Esperando tu mensaje desde <strong>{{ wa.pending }}</strong>…</span></p>
+      <form method="post" action="/panel/whatsapp/cambiar" class="wa-inline">
+        <input type="hidden" name="site" value="{{ site.id }}">
+        <button class="wa-link" type="submit">Cambiar número</button>
+      </form>
+    </div>
+    <ul class="wa-trust" aria-label="Conexión segura">
+      <li>{{ icon("lock", 16, 2) }}<span>Solo desde tu número</span></li>
+      <li>{{ icon("shield-check", 16, 2) }}<span>Keizo nunca ve tus chats</span></li>
+      <li>{{ icon("clock", 16, 2) }}<span>Vence en {{ wa.code_minutes }} minutos</span></li>
+    </ul>
+
+    {% elif wa.state == "code" %}
+    <form class="wa-otp-form" method="post" action="/panel/whatsapp/confirmar" data-loading="Confirmando…">
+      <input type="hidden" name="site" value="{{ site.id }}">
+      <label class="visually-hidden" for="wa-code">Código de 6 dígitos</label>
+      <div class="otp" data-otp>
+        <input class="input otp-input" id="wa-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="••••••" required autofocus>
+        <div class="otp-boxes" aria-hidden="true">{% for _ in range(6) %}<span></span>{% endfor %}</div>
+      </div>
+      <button class="btn wa-btn" type="submit">{{ icon("check", 18, 2.2) }} Confirmar</button>
+    </form>
+    <div class="wa-code-meta">
+      <span>¿No llegó?</span>
+      <form method="post" action="/panel/whatsapp/conectar" class="wa-inline" data-loading="Enviando…">
+        <input type="hidden" name="site" value="{{ site.id }}">
+        <input type="hidden" name="country" value="">
+        <input type="hidden" name="number" value="{{ wa.pending_full }}">
+        <button class="wa-link" type="submit" data-countdown="{{ wa.resend_in }}" data-countdown-text="Reenviar en {t}">Reenviar código</button>
+      </form>
+      <span class="wa-sep" aria-hidden="true">·</span>
+      <form method="post" action="/panel/whatsapp/cambiar" class="wa-inline">
+        <input type="hidden" name="site" value="{{ site.id }}">
+        <button class="wa-link" type="submit">Cambiar número</button>
+      </form>
+    </div>
+
+    {% else %}
+    <form class="wa-form" method="post" action="/panel/whatsapp/conectar" data-loading="{{ 'Preparando tu código…' if wa.scan else 'Enviando código…' }}">
+      <input type="hidden" name="site" value="{{ site.id }}">
+      <label class="visually-hidden" for="wa-country">País</label>
+      <select class="input wa-country" id="wa-country" name="country">
+        {% for code, name in wa.countries %}<option value="{{ code }}"{% if code == wa.country %} selected{% endif %}>{{ name }} +{{ code }}</option>{% endfor %}
+      </select>
+      {% set number_label = "Tu número de celular" if sms else "Tu número de WhatsApp" %}
+      <label class="visually-hidden" for="wa-number">{{ number_label }}</label>
+      <input class="input wa-number" id="wa-number" name="number" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="{{ number_label }}" value="{{ wa.local }}" maxlength="24" required>
+      <button class="btn wa-btn" type="submit">{{ icon("chat", 18, 2) }} Conectar</button>
+    </form>
+    <ul class="wa-perks">
+      <li>{{ icon("lock", 15, 2) }}{{ "Conectas escaneando un código, sin contraseñas" if wa.scan else ("Te llega un código por SMS" if sms else "Te llega un código a tu WhatsApp") }}</li>
+      <li>{{ icon("bolt", 15, 2) }}Un aviso por ataque, no por cada intento</li>
+      <li>{{ icon("shield-check", 15, 2) }}Con el enlace a la defensa en vivo</li>
+    </ul>
+    {% endif %}
+  </div>
+
+  {% if wa.state == "activate" %}
+  <aside class="wa-scan" aria-label="Código QR para vincular el WhatsApp de Keizo">
+    <div class="wa-scan-qr">
+      <img src="/panel/whatsapp/activar.svg" data-wa-activate-qr width="208" height="208" alt="Código QR para vincular el WhatsApp que enviará las alertas" hidden>
+      <span class="wa-scan-loading" data-wa-activate-wait>Preparando el código…</span>
+    </div>
+    <span class="wa-scan-label">{{ icon("lock", 12, 2.4) }} Se renueva solo</span>
+  </aside>
+  {% elif wa.state == "scan" %}
+  <aside class="wa-scan" aria-label="Código QR para conectar tu WhatsApp">
+    <div class="wa-scan-qr"><img src="{{ wa.qr_url }}" width="208" height="208" alt="Código QR: abre WhatsApp con el mensaje para conectar tu número a Keizo"></div>
+    <span class="wa-scan-label">{{ icon("lock", 12, 2.4) }} Código de un solo uso</span>
+  </aside>
+  {% elif wa.state == "code" %}
+  <aside class="wa-preview" aria-label="Así se ve el mensaje en tu teléfono">
+    <span class="wa-preview-label">{{ "Enviado por SMS" if sms else "Enviado a tu WhatsApp" }} <span class="wa-chip">{{ icon("check", 11, 2.6) }} enviado</span></span>
+    <div class="wa-stack">
+      <article class="wa-note is-code">
+        <div class="wa-note-top"><span class="wa-note-app">{{ icon("chat", 12, 2.4) }}</span><span class="wa-note-src">{{ "Mensajes" if sms else "WhatsApp" }}</span><span class="wa-note-time">ahora</span></div>
+        <b class="wa-note-title">Keizo</b>
+        {% if sms %}
+        <p class="wa-note-text">Keizo: <b class="wa-note-code">••• •••</b> es tu código para recibir las alertas de tu web.</p>
+        {% else %}
+        <p class="wa-note-text"><b class="wa-note-code">••• •••</b> es tu código para conectar tu WhatsApp a Keizo.</p>
+        {% endif %}
+      </article>
+    </div>
+  </aside>
+  {% endif %}
+</section>

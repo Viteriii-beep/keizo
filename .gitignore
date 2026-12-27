@@ -1,0 +1,23 @@
+# Entorno y cachés
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Datos locales y secretos (nunca al repositorio)
+*.db
+.env
+# Sesión del WhatsApp vinculado de Keizo: quien la tenga puede escribir como ese número
+whatsapp-kaizo.sqlite3*
+
+# Credenciales locales de base de datos
+*.local.sql
+database/credenciales*.txt
+
+# Automatizacion de GitHub (no necesaria para publicar en Render)
+.github/

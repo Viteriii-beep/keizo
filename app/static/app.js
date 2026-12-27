@@ -1,0 +1,283 @@
+// Keizo · comportamiento de la interfaz (sin dependencias).
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  root.classList.add("js");
+  var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 1) Barra superior: se marca al hacer scroll.
+  var nav = document.querySelector(".nav");
+  function onScroll() { if (nav) nav.classList.toggle("is-scrolled", window.scrollY > 8); }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  // 2) Aparición suave al hacer scroll, escalonada.
+  var revealables = document.querySelectorAll("[data-reveal]");
+  if ("IntersectionObserver" in window && !reducedMotion) {
+    var revealer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var el = entry.target;
+        var delay = parseInt(el.getAttribute("data-delay") || "0", 10);
+        el.style.transitionDelay = delay + "ms";
+        el.classList.add("is-visible");
+        revealer.unobserve(el);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    revealables.forEach(function (el) { revealer.observe(el); });
+  } else {
+    revealables.forEach(function (el) { el.classList.add("is-visible"); });
+  }
+
+  // 3) Cifras que cuentan hacia arriba cuando aparecen.
+  function animateCount(el) {
+    var target = parseFloat(el.getAttribute("data-count"));
+    if (isNaN(target)) return;
+    var suffix = el.getAttribute("data-suffix") || "";
+    var prefix = el.getAttribute("data-prefix") || "";
+    if (reducedMotion) { el.textContent = prefix + target.toLocaleString("es") + suffix; return; }
+    var duration = 1400;
+    var start = null;
+    function frame(ts) {
+      if (start === null) start = ts;
+      var progress = Math.min((ts - start) / duration, 1);
+      var eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = prefix + Math.round(target * eased).toLocaleString("es") + suffix;
+      if (progress < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  var counters = document.querySelectorAll("[data-count]");
+  if ("IntersectionObserver" in window) {
+    var counter = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { animateCount(entry.target); counter.unobserve(entry.target); }
+      });
+    }, { threshold: 0.4 });
+    counters.forEach(function (el) { counter.observe(el); });
+  } else {
+    counters.forEach(animateCount);
+  }
+
+  // 4) Botones "Analizando…": evitan doble envío y muestran que el sistema trabaja.
+  document.querySelectorAll("form[data-loading]").forEach(function (form) {
+    form.addEventListener("submit", function () {
+      var button = form.querySelector("button[type=submit]");
+      if (button) {
+        button.disabled = true;
+        button.lastChild.textContent = " " + (form.getAttribute("data-loading") || "Procesando…");
+      }
+      var note = form.querySelector("[data-loading-note]");
+      if (note) note.hidden = false;
+    });
+  });
+
+  // 4b) Formularios de un solo envío: un doble clic no repite la acción, y el botón no cambia.
+  document.querySelectorAll("form[data-once]").forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+      if (form.getAttribute("data-sent")) { event.preventDefault(); return; }
+      form.setAttribute("data-sent", "1");
+      setTimeout(function () { form.removeAttribute("data-sent"); }, 8000);  // por si el usuario vuelve atrás
+    });
+  });
+
+  // 4c) Código de 6 dígitos en casillas. Es un solo campo debajo: pegar y el autocompletado del teléfono
+  //     funcionan igual. Al completar los 6 dígitos se confirma solo.
+  document.querySelectorAll("[data-otp]").forEach(function (otp) {
+    var input = otp.querySelector("input");
+    var cells = otp.querySelectorAll(".otp-boxes span");
+    var form = otp.closest("form");
+    if (!input || cells.length !== 6) return;
+    var focused = document.activeElement === input, sent = "";
+    otp.classList.add("is-enhanced");
+    input.setAttribute("maxlength", "6");
+    input.setAttribute("pattern", "[0-9]{6}");
+    function paint() {
+      var value = input.value.replace(/\D/g, "").slice(0, 6);
+      if (input.value !== value) input.value = value;
+      for (var i = 0; i < cells.length; i++) {
+        cells[i].textContent = value.charAt(i);
+        cells[i].classList.toggle("is-filled", i < value.length);
+        cells[i].classList.toggle("is-active", focused && i === Math.min(value.length, 5));
+      }
+      if (value.length === 6 && value !== sent && form) {
+        sent = value;
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+      }
+    }
+    input.addEventListener("input", paint);
+    input.addEventListener("focus", function () { focused = true; paint(); });
+    input.addEventListener("blur", function () { focused = false; paint(); });
+    paint();
+  });
+
+  // 4d) "Reenviar en 0:45": el botón se activa solo cuando ya se puede pedir otro código.
+  document.querySelectorAll("[data-countdown]").forEach(function (button) {
+    var left = parseInt(button.getAttribute("data-countdown") || "0", 10);
+    var label = button.textContent, template = button.getAttribute("data-countdown-text") || "{t}";
+    if (!(left > 0)) return;
+    function show() {
+      if (left <= 0) { button.disabled = false; button.textContent = label; return; }
+      button.disabled = true;
+      button.textContent = template.replace("{t}", Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"));
+      left -= 1;
+      setTimeout(show, 1000);
+    }
+    show();
+  });
+
+  // 4e) Panel del dueño: el QR para vincular el WhatsApp de Keizo cambia cada ~20 s (lo renueva WhatsApp).
+  //     Se pide el nuevo cada 2 s y, al vincularse, la página se actualiza sola.
+  var waLink = document.querySelector("[data-wa-link]");
+  var waLinkState = waLink && waLink.getAttribute("data-wa-status");
+  if (waLink && (waLinkState === "qr" || waLinkState === "starting")) {
+    var qrImg = waLink.querySelector("[data-wa-qr]"), qrWait = waLink.querySelector("[data-wa-qr-wait]"), qrAt = null;
+    var pollLink = function () {
+      fetch(waLink.getAttribute("data-wa-link"), { credentials: "same-origin", cache: "no-store" })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (state) {
+          if (!state) return;
+          if (state.status !== "qr" && state.status !== "starting") { location.reload(); return; }
+          if (state.qr && state.qr_at !== qrAt && qrImg) {
+            qrAt = state.qr_at;
+            qrImg.src = "/admin/whatsapp/qr.svg?t=" + encodeURIComponent(String(qrAt));
+            qrImg.hidden = false;
+            if (qrWait) qrWait.hidden = true;
+          }
+        })
+        .catch(function () {})
+        .then(function () { setTimeout(pollLink, 2000); });
+    };
+    pollLink();
+  }
+
+  // 4f) Centro en vivo: esperando el mensaje del QR. Cada 2 s se pregunta si ya llegó; al conectarse (o si el
+  //     código venció) la página se actualiza sola.
+  var waWait = document.querySelector("[data-wa-wait]");
+  if (waWait) {
+    var waWaitUntil = Date.now() + 11 * 60 * 1000;
+    var pollWait = function () {
+      fetch(waWait.getAttribute("data-wa-wait"), { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          // Conectado: la página muestra «¡WhatsApp conectado!» (4h) y la tarjeta ya no está.
+          if (data && (data.state === "on" || data.state === "paused")) { location.assign(waWait.getAttribute("data-wa-done")); return; }
+          if (data && data.state !== "scan") { location.reload(); return; }
+          if (Date.now() < waWaitUntil) setTimeout(pollWait, 1000);
+        })
+        .catch(function () { if (Date.now() < waWaitUntil) setTimeout(pollWait, 3000); });
+    };
+    setTimeout(pollWait, 1000);
+  }
+
+  // 4g) En tu computadora: el QR para activar el WhatsApp de Keizo, dentro de la tarjeta. WhatsApp lo cambia
+  //     cada ~20 s; al vincularlo, se envía solo el número que escribiste y sigue el paso siguiente.
+  var waActivate = document.querySelector("[data-wa-activate]");
+  if (waActivate) {
+    var actImg = document.querySelector("[data-wa-activate-qr]"), actWait = document.querySelector("[data-wa-activate-wait]");
+    var actForm = document.querySelector("form[data-wa-autosend]"), actAt = null, actDone = false;
+    // Con el número que escribiste: si es el mismo que acabas de escanear, se sigue al instante (WhatsApp termina
+    // de conectar por detrás y la bienvenida llega sola).
+    var actNumber = actForm && actForm.elements.number ? actForm.elements.number.value.replace(/\D/g, "") : "";
+    var actUrl = waActivate.getAttribute("data-wa-activate") + (actNumber ? "?n=" + encodeURIComponent(actNumber) : "");
+    var pollActivate = function () {
+      fetch(actUrl, { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (state) {
+          if (state && state.ready && actForm && !actDone) {
+            actDone = true;
+            waActivate.lastElementChild.textContent = "¡Vinculado! Seguimos con tu número…";
+            actForm.submit();
+            return;
+          }
+          if (state && state.qr_at && state.qr_at !== actAt && actImg) {
+            actAt = state.qr_at;
+            actImg.src = "/panel/whatsapp/activar.svg?t=" + encodeURIComponent(String(actAt));
+            actImg.hidden = false;
+            if (actWait) actWait.hidden = true;
+          }
+        })
+        .catch(function () {})
+        .then(function () { if (!actDone) setTimeout(pollActivate, 1000); });
+    };
+    pollActivate();
+  }
+
+  // 4h) Recién conectado: «¡WhatsApp conectado!» unos segundos y luego se va sola, cerrando su espacio.
+  //     La dirección pierde el ?wa=conectado: al recargar no vuelve a aparecer.
+  var waDone = document.querySelector("[data-wa-celebrate]");
+  if (waDone) {
+    if (window.history && history.replaceState) history.replaceState(null, "", location.pathname + location.hash);
+    setTimeout(function () { waDone.classList.add("is-leaving"); }, 3400);
+    setTimeout(function () {
+      waDone.style.height = waDone.offsetHeight + "px";
+      requestAnimationFrame(function () { waDone.classList.add("is-collapsing"); });
+    }, 3900);
+    setTimeout(function () { if (waDone.parentNode) waDone.parentNode.removeChild(waDone); }, 4500);
+  }
+
+  // 5) Botones de copiar.
+  document.querySelectorAll("[data-copy]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var target = document.getElementById(button.getAttribute("data-copy"));
+      if (!target || !navigator.clipboard) return;
+      navigator.clipboard.writeText(target.textContent.trim()).then(function () {
+        var original = button.textContent;
+        button.textContent = "Copiado ✓";
+        setTimeout(function () { button.textContent = original; }, 1600);
+      });
+    });
+  });
+
+  // 5b) Menú de la cuenta: se cierra al tocar fuera o con Escape.
+  var accountMenu = document.querySelector("[data-account-menu]");
+  if (accountMenu) {
+    document.addEventListener("click", function (event) {
+      if (accountMenu.open && !accountMenu.contains(event.target)) accountMenu.open = false;
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && accountMenu.open) {
+        accountMenu.open = false;
+        accountMenu.querySelector("summary").focus();
+      }
+    });
+  }
+
+  // 6) Verificación automática del sitio: consulta cada 15 s y avanza sola cuando queda verificado.
+  var verifyBox = document.querySelector("[data-verify-poll]");
+  if (verifyBox && window.fetch) {
+    var pollUrl = verifyBox.getAttribute("data-verify-poll");
+    var statusLine = verifyBox.querySelector("[data-verify-status]");
+    var attempts = 0;
+    var poll = function () {
+      if (document.hidden) { setTimeout(poll, 5000); return; }
+      attempts += 1;
+      fetch(pollUrl, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (data && data.verified) {
+            if (statusLine) { statusLine.classList.add("is-done"); statusLine.textContent = "¡Verificado! Activando tu protección…"; }
+            var next = verifyBox.getAttribute("data-verify-next");
+            setTimeout(function () { if (next) { window.location.assign(next); } else { window.location.reload(); } }, 900);
+          } else if (attempts < 60) {
+            setTimeout(poll, 15000);
+          } else if (statusLine) {
+            statusLine.textContent = "Cuando termines, presiona “Verificar ahora”.";
+          }
+        })
+        .catch(function () { if (attempts < 60) setTimeout(poll, 15000); });
+    };
+    setTimeout(poll, 8000);
+  }
+
+  // 7) Métrica de visitas reales: solo un navegador real ejecuta esto (los robots no).
+  if (document.body.getAttribute("data-track") === "on") {
+    var payload = JSON.stringify({ p: location.pathname });
+    try {
+      var sent = navigator.sendBeacon && navigator.sendBeacon("/t", new Blob([payload], { type: "application/json" }));
+      if (!sent) {
+        fetch("/t", { method: "POST", body: payload, headers: { "Content-Type": "application/json" }, keepalive: true, credentials: "same-origin" });
+      }
+    } catch (e) { /* las métricas nunca deben romper la página */ }
+  }
+})();

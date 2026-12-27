@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block title %}Precios · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="section-head fade-up">
+  <span class="kicker">Precios</span>
+  <h1 class="title">Protección seria. <span class="dim">Precio justo.</span></h1>
+  <p class="lead">Toda cuenta nueva incluye 3 días de Pro gratis, sin tarjeta. Después eliges: sigues gratis o activas Pro.</p>
+</div>
+{% if state and state.trial %}
+<div class="alert alert-info trial-note fade-up" role="status">{{ icon("clock", 18) }}<span><strong>Estás en tu prueba Pro:</strong> te quedan {{ state.days_left }} {{ "día" if state.days_left == 1 else "días" }}. Actívalo para no perder tus sitios extra ni tu historial.</span></div>
+{% endif %}
+
+<div class="pricing">
+  <article class="glass card price-card fade-up fade-up-2">
+    <div class="price-head">
+      {{ tile("kaizo", "gradient", 20, "tile-lg") }}
+      <div><h2 class="card-title">{{ free.name }}</h2><p class="muted small">Para empezar a protegerte hoy.</p></div>
+    </div>
+    <div class="price"><span class="price-amount">0</span><span class="price-unit">USD / mes</span></div>
+    <ul class="feature-list">
+      <li>{{ icon("check", 18, 2.2) }}<span>{{ free.max_sites }} sitio protegido</span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span>Bloqueo de ataques en tiempo real</span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span>Análisis de seguridad ilimitados</span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span>Historial de ataques de {{ free.history_days }} días</span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span>Sello de confianza para tu web</span></li>
+    </ul>
+    {% if user %}
+      <a class="btn btn-glass btn-block" href="/panel">Ir a mis sitios</a>
+    {% else %}
+      <a class="btn btn-glass btn-block" href="/registro">Empezar gratis</a>
+    {% endif %}
+  </article>
+
+  <article class="glass card price-card price-card-featured glow-border fade-up fade-up-3">
+    <span class="pill pill-blue price-badge">Recomendado</span>
+    <div class="price-head">
+      {{ tile("seal", "gradient", 20, "tile-lg") }}
+      <div><h2 class="card-title">{{ pro.name }}</h2><p class="muted small">Para negocios que no pueden parar.</p></div>
+    </div>
+    <div class="price"><span class="price-amount">{{ pro_price }}</span><span class="price-unit">USD / mes</span></div>
+    <ul class="feature-list">
+      <li>{{ icon("check", 18, 2.2) }}<span>Hasta <strong>{{ pro.max_sites }} sitios</strong> protegidos</span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span>Bloqueo de ataques en tiempo real</span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span>Historial de ataques de <strong>{{ pro.history_days }} días</strong></span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span><strong>Exporta tus ataques</strong> a Excel</span></li>
+      <li>{{ icon("check", 18, 2.2) }}<span>Sello de confianza para cada sitio</span></li>
+    </ul>
+    {% if user_is_pro %}
+      <a class="btn btn-block" href="/cuenta/plan">{{ icon("seal", 18) }} Ya eres Pro</a>
+    {% elif not payments_enabled %}
+      <button class="btn btn-block" type="button" disabled>Disponible muy pronto</button>
+      <p class="footnote center mt-2">Estamos activando los pagos. Mientras tanto, empieza con el plan Gratis.</p>
+    {% elif user %}
+      <form id="pagar" method="post" action="/pago/checkout" data-once>
+        <button class="btn btn-block" type="submit">Suscribirme a Pro</button>
+      </form>
+    {% else %}
+      <a class="btn btn-block" href="/registro?next=/precios">{{ icon("seal", 18) }} Probar 3 días gratis</a>
+    {% endif %}
+  </article>
+</div>
+
+<div class="trust center mt-4 fade-up fade-up-4">
+  <span>{{ icon("lock", 16) }} Pago seguro con {{ payment_provider_name() }}</span>
+  <span>{{ icon("card", 16) }} {{ app_name }} nunca ve tu tarjeta</span>
+  <span>{{ icon("check", 16, 2.2) }} Cancela cuando quieras</span>
+</div>
+
+<section class="section-tight narrow" data-reveal>
+  <div class="list-head"><h2>Preguntas frecuentes</h2></div>
+  <ul class="glass list">
+    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Cómo funciona la prueba de 3 días?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+      <div class="details-body"><p>Al crear tu cuenta tienes Pro completo durante 3 días, sin poner tarjeta. Al terminar pasas al plan Gratis automáticamente; si quieres seguir con Pro, lo activas con un clic.</p></div></details></li>
+    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Es seguro pagar?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+      <div class="details-body"><p>Sí. El pago lo procesa {{ payment_provider_name() }}. {{ app_name }} nunca ve ni guarda los datos de tu tarjeta ni de tu cuenta.</p></div></details></li>
+    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Puedo cancelar cuando quiera?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+      <div class="details-body"><p>Sí, desde "Mi plan", con un clic. No se te vuelve a cobrar y conservas Pro hasta el final del mes que ya pagaste.</p></div></details></li>
+    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿El plan Gratis bloquea ataques de verdad?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+      <div class="details-body"><p>Sí. La protección es la misma en los dos planes. Pro agrega más sitios, más historial y la exportación de ataques.</p></div></details></li>
+    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Qué pasa si un cobro falla?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+      <div class="details-body"><p>{{ payment_provider_name() }} reintenta el cobro automáticamente. Tu plan sigue activo durante el tiempo que ya pagaste; si no se logra cobrar, vuelves al plan Gratis sin perder tus sitios.</p></div></details></li>
+  </ul>
+</section>
+{% endblock %}

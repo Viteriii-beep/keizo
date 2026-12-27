@@ -1,0 +1,93 @@
+{# Confirmar que la web es del usuario, compartido por el flujo anónimo y el panel.
+   Lo principal no pide tocar código: pegar un código corto en la descripción de la web.
+   Variables: domain, short_code, record_value, meta_tag, dns_label, well_known_path, action, poll_url, error
+   Opcionales: platform_key (plataforma detectada), next_url (a dónde ir al confirmarse) #}
+{% from "partials/ui.html" import icon, tile, copy_block, copy_row %}
+{% if error %}<div class="alert alert-error" role="alert">{{ icon("alert", 18) }}<span>{{ error }}</span></div>{% endif %}
+
+<section class="glass card verify fade-up fade-up-2" data-verify-poll="{{ poll_url }}"{% if next_url is defined %} data-verify-next="{{ next_url }}"{% endif %}>
+  {%- set hows = [
+    ("shopify", "Shopify", "Tienda online → Preferencias → <strong>Metadescripción</strong> de la página de inicio. Pega el código al final y presiona Guardar."),
+    ("wix", "Wix", "En el Editor: Página de inicio → ⋯ → <strong>SEO básico</strong> → Descripción. Pega el código al final y publica."),
+    ("wordpress", "WordPress", "Ajustes → Generales → <strong>Descripción corta</strong>. Pega el código al final y guarda los cambios."),
+    ("squarespace", "Squarespace", "Configuración → Marketing → SEO → <strong>Descripción</strong> de la página de inicio. Pega el código al final y guarda."),
+    ("webflow", "Webflow", "Página de inicio → Configuración → SEO → <strong>Meta description</strong>. Pega el código al final y publica."),
+    ("blogger", "Blogger", "Configuración → Metaetiquetas → activa la <strong>descripción de búsqueda</strong> y pega el código."),
+  ] %}
+  {%- set mine = platform_key if platform_key is defined and platform_key else "" %}
+  <ol class="steps-list verify-easy">
+    <li><span class="step-dot">1</span><div><strong>Copia tu código</strong>
+      <div class="code-chip"><code id="verify-code">{{ short_code }}</code><button type="button" class="btn btn-sm" data-copy="verify-code">Copiar</button></div></div></li>
+    <li><span class="step-dot">2</span><div><strong>Pégalo al final de la descripción de tu web.</strong> Es un texto normal en la configuración, sin tocar código.
+      <ul class="how-list">
+        {%- for key, name, how in hows if key == mine %}
+        <li class="how-mine"><span class="how-name">{{ name }}</span><span class="how-tag">Tu web</span>{{ how|safe }}</li>
+        {%- else %}
+        <li class="how-mine"><span class="how-name">Tu web</span>En la configuración, busca <strong>SEO</strong> o <strong>Descripción del sitio</strong> y pega el código al final.</li>
+        {%- endfor %}
+      </ul>
+      <details class="how-more">
+        <summary>¿Usas otra plataforma?</summary>
+        <ul class="how-list">
+          {%- for key, name, how in hows if key != mine %}
+          <li><span class="how-name">{{ name }}</span>{{ how|safe }}</li>
+          {%- endfor %}
+        </ul>
+      </details></div></li>
+    <li><span class="step-dot">3</span><div><strong>Guarda y listo.</strong> Lo detectamos solos en segundos. Cuando quede confirmada, puedes borrar el código.</div></li>
+  </ol>
+
+  <form class="verify-actions" method="post" action="{{ action }}" data-loading="Comprobando…">
+    <input type="hidden" name="domain" value="{{ domain }}">
+    <button class="btn btn-lg btn-block" type="submit">Ya lo pegué, comprobar</button>
+  </form>
+  <p class="verify-live" data-verify-status><span class="status-dot live"></span> Te avisamos aquí en cuanto lo veamos.</p>
+
+  <details class="verify-advanced">
+    <summary>{{ icon("code", 16) }}<span>¿Tienes programador? Otras formas de confirmar</span><span class="chevron">{{ icon("chevron", 16) }}</span></summary>
+    <div class="verify-advanced-body">
+    <div class="segmented">
+      <input type="radio" name="verify-method" id="vm-meta" checked>
+      <label for="vm-meta">{{ icon("code", 17) }}<span>Etiqueta</span></label>
+      <input type="radio" name="verify-method" id="vm-dns">
+      <label for="vm-dns">{{ icon("globe", 17) }}<span>DNS</span></label>
+      <input type="radio" name="verify-method" id="vm-file">
+      <label for="vm-file">{{ icon("doc", 17) }}<span>Archivo</span></label>
+
+      <div class="seg-panels">
+        <div class="seg-panel seg-meta">
+          <ol class="steps-list">
+            <li><span class="step-dot">1</span><div><strong>Copia esta etiqueta</strong>{{ copy_block("verify-meta", meta_tag, true) }}</div></li>
+            <li><span class="step-dot">2</span><div><strong>Pégala en la plantilla del sitio</strong>, antes de <code>&lt;/head&gt;</code>.</div></li>
+            <li><span class="step-dot">3</span><div><strong>Guarda los cambios.</strong> Nosotros lo detectamos solos.</div></li>
+          </ol>
+        </div>
+
+        <div class="seg-panel seg-dns">
+          <ol class="steps-list">
+            <li><span class="step-dot">1</span><div><strong>Entra al panel de tu dominio</strong> (GoDaddy, Namecheap, Hostinger, Cloudflare…) y busca "DNS".</div></li>
+            <li><span class="step-dot">2</span><div><strong>Crea un registro nuevo con estos datos:</strong>
+              <div class="copy-rows">
+                {{ copy_row("verify-dns-type", "Tipo", "TXT") }}
+                {{ copy_row("verify-dns-name", "Nombre o Host", dns_label) }}
+                {{ copy_row("verify-dns-value", "Valor", record_value) }}
+              </div>
+              <p class="footnote">Si tu proveedor pide el nombre completo, usa <code>{{ dns_label }}.{{ domain }}</code>.</p></div></li>
+            <li><span class="step-dot">3</span><div><strong>Guarda.</strong> Suele tardar entre 1 y 15 minutos; seguimos comprobando solos.</div></li>
+          </ol>
+        </div>
+
+        <div class="seg-panel seg-file">
+          <ol class="steps-list">
+            <li><span class="step-dot">1</span><div><strong>Crea un archivo llamado</strong> <code>kaizo-verify.txt</code> con este contenido exacto:{{ copy_block("verify-file", record_value, true) }}</div></li>
+            <li><span class="step-dot">2</span><div><strong>Súbelo a tu web</strong> para que abra en esta dirección:
+              <div class="copy-rows">{{ copy_row("verify-file-url", "Dirección", "https://" ~ domain ~ well_known_path) }}</div>
+              <p class="footnote">También vale en la raíz: <code>https://{{ domain }}/kaizo-verify.txt</code>.</p></div></li>
+            <li><span class="step-dot">3</span><div><strong>Listo.</strong> Nosotros lo detectamos solos.</div></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    </div>
+  </details>
+</section>

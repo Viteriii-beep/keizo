@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile, severity_tile, pill, ring %}
+{% block title %}{{ r.domain }} · Reporte de seguridad · {{ app_name }}{% endblock %}
+{% block content %}
+{% set tls = r.meta.get("tls", {}) %}
+{% set verdicts = {"A": "Excelente protección", "B": "Bien protegida, con detalles por mejorar", "C": "Protección mejorable", "D": "Protección débil", "F": "En riesgo"} %}
+
+<section class="glass report-hero fade-up">
+  {{ ring(r.score, r.grade) }}
+  <div>
+    <span class="eyebrow"><span class="eyebrow-dot">{{ icon("search", 12, 2.6) }}</span>{{ "Análisis profundo" if r.kind == "deep" else "Análisis rápido" }} · {{ scan.created_at.strftime("%d/%m/%Y %H:%M") }} UTC</span>
+    <h1 class="mt-3">{{ r.domain }}</h1>
+    <p class="lead mt-1">{{ verdicts[r.grade] }}</p>
+    <div class="chips">
+      {% for s in severities %}{% if r.counts[s] %}<span class="pill pill-{{ s }}">{{ r.counts[s] }} {{ severity_labels[s] }}</span>{% endif %}{% endfor %}
+      {% if not r.findings %}<span class="pill pill-ok">{{ icon("check", 14, 2.6) }} Sin problemas</span>{% endif %}
+      <span class="pill pill-green">{{ r.passed|length }} protecciones correctas</span>
+    </div>
+  </div>
+</section>
+
+<div class="report-layout">
+  <div class="stack">
+    {% if r.findings %}
+    <section class="fade-up fade-up-2">
+      <div class="list-head"><h2>Qué hay que arreglar</h2><span class="footnote">Toca cada uno para ver cómo arreglarlo</span></div>
+      <ul class="glass list">
+        {% for f in r.findings %}
+        <li>
+          <details class="row-details">
+            <summary class="row">
+              {{ severity_tile(f.severity) }}
+              <div class="row-body"><div class="row-title">{{ f.title }}</div></div>
+              {{ pill(f.severity) }}
+              <span class="chevron">{{ icon("chevron", 18) }}</span>
+            </summary>
+            <div class="details-body">
+              <p>{{ f.description }}</p>
+              <div class="fix-box"><strong>Cómo arreglarlo:</strong> {{ f.fix }}</div>
+              {% if f.evidence %}<p class="footnote">Evidencia: <code>{{ f.evidence }}</code></p>{% endif %}
+            </div>
+          </details>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if r.passed %}
+    <section class="mt-3" data-reveal>
+      <div class="list-head"><h2>Lo que está bien</h2><span class="footnote">{{ r.passed|length }} revisiones superadas</span></div>
+      <div class="check-grid">
+        {% for p in r.passed %}<div class="glass check-item">{{ tile("check", "green", 14) }}<span>{{ p }}</span></div>{% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="mt-3" data-reveal>
+      <div class="list-head"><h2>Detalles técnicos</h2></div>
+      <div class="glass card">
+        <dl class="kv">
+          {% if r.meta.response_ms is defined %}<dt>Tiempo de respuesta</dt><dd>{{ r.meta.response_ms }} ms</dd>{% endif %}
+          {% if r.meta.server %}<dt>Servidor</dt><dd><code>{{ r.meta.server }}</code></dd>{% endif %}
+          {% if r.meta.cms %}<dt>CMS detectado</dt><dd>{{ r.meta.cms }}</dd>{% endif %}
+          <dt>Certificado SSL</dt>
+          <dd>
+            {% if tls.status == "ok" %}{{ tls.issuer }} · vence el {{ tls.expires }} · {{ tls.version }}
+            {% elif tls.status == "chain" %}Válido, pero sin la cadena intermedia completa
+            {% elif tls.status == "invalid" %}No válido: {{ tls.reason }}
+            {% else %}No disponible{% endif %}
+          </dd>
+          {% if r.meta.final_url %}<dt>Dirección final</dt><dd><code>{{ r.meta.final_url }}</code></dd>{% endif %}
+          {% if r.meta.deep_checks %}<dt>Revisión profunda</dt><dd>{{ r.meta.deep_checks }} rutas revisadas</dd>{% endif %}
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <aside class="stack sticky fade-up fade-up-3">
+    <div class="glass card glow-border">
+      {{ tile("shield-check", "gradient", 22, "tile-lg") }}
+      <h2 class="card-title mt-3">Bloquea los ataques en tiempo real</h2>
+      <p class="muted small mb-3">Arreglar estos problemas es el primer paso. El agente de {{ app_name }} detiene los ataques mientras tanto y te muestra cada uno.</p>
+      <a class="btn btn-block" href="/registro">{{ icon("shield-check", 18, 2.2) }} Proteger {{ r.domain }}</a>
+    </div>
+    {% if r.kind == "quick" %}
+    <div class="glass card">
+      {{ tile("search", "blue", 20, "tile-lg") }}
+      <h2 class="card-title mt-3">¿Quieres el análisis profundo?</h2>
+      <p class="muted small mb-3">Buscamos contraseñas expuestas, copias de seguridad y paneles abiertos. Por seguridad, solo si demuestras que la web es tuya.</p>
+      <a class="btn btn-glass btn-block" href="/verificar?d={{ r.domain|urlencode }}">Hacer el análisis profundo</a>
+    </div>
+    {% endif %}
+    <a class="btn btn-glass btn-block" href="/#analizar">{{ icon("search", 18) }} Analizar otra web</a>
+  </aside>
+</div>
+{% endblock %}

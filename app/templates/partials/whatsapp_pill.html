@@ -1,0 +1,28 @@
+{# Número de WhatsApp ya conectado: en vez de la tarjeta, solo este indicador junto al reloj del Centro en vivo.
+   Al tocarlo se abre un menú corto para pausar o quitar los avisos. Variables: site, wa. #}
+{% from "partials/ui.html" import icon %}
+{% set fresh = wa.notice and wa.tone != "error" %}
+<details class="wa-pill{% if wa.state == 'paused' %} is-paused{% endif %}{% if fresh %} is-fresh{% endif %}" id="whatsapp"{% if wa.tone == "error" %} open{% endif %}>
+  <summary>
+    <span class="wa-pill-icon" aria-hidden="true">{{ icon("chat", 14, 2.2) }}</span>
+    {% set via = "SMS" if wa.channel == "sms" else "WhatsApp" %}
+    <span>{% if wa.state == "paused" %}{{ via }} en pausa{% elif fresh %}{{ via }} conectado{% else %}{{ via }} activo{% endif %}</span>
+    <i class="wa-pill-dot" aria-hidden="true"></i>
+  </summary>
+  <div class="wa-pill-menu">
+    <p class="wa-pill-line">Avisos a <strong>{{ wa.number }}</strong></p>
+    <p class="wa-pill-note">{{ "Te escribimos al instante si atacan tu web o si se cae, y cuando todo vuelve a la normalidad." if wa.state == "on" else "Keizo sigue protegiendo tu web; solo dejamos de escribirte." }}</p>
+    {% if wa.tone == "error" %}<p class="wa-pill-error">{{ icon("alert", 14) }}<span>{{ wa.notice }}</span></p>{% endif %}
+    <div class="wa-actions">
+      <form method="post" action="/panel/whatsapp/pausar" class="wa-inline">
+        <input type="hidden" name="site" value="{{ site.id }}">
+        <input type="hidden" name="paused" value="{{ '0' if wa.state == 'paused' else '1' }}">
+        <button class="btn btn-glass btn-sm" type="submit">{{ "Reanudar avisos" if wa.state == "paused" else "Pausar avisos" }}</button>
+      </form>
+      <form method="post" action="/panel/whatsapp/quitar" class="wa-inline">
+        <input type="hidden" name="site" value="{{ site.id }}">
+        <button class="wa-link" type="submit">Quitar número</button>
+      </form>
+    </div>
+  </div>
+</details>

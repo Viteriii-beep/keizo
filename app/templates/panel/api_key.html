@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block title %}Clave del agente · {{ app_name }}{% endblock %}
+{% block track %}off{% endblock %}
+{% block content %}
+<section class="glass card glow-border narrow fade-up">
+  {{ tile("key", "gradient", 26, "tile-xl") }}
+  <h1 class="subtitle center">Tu clave del agente</h1>
+  <div class="alert alert-info mt-3" role="status">{{ icon("alert", 18) }}<span>Cópiala y guárdala en un lugar seguro. <strong>Solo se muestra esta vez.</strong> Si la pierdes, puedes crear otra.</span></div>
+  <div class="stack">
+    <div class="secret" id="api-key">{{ api_key }}</div>
+    <button class="btn btn-glass btn-block" type="button" data-copy="api-key">Copiar clave</button>
+    <a class="btn btn-block" href="/panel/sitios/{{ site.id }}#conectar">Ya la copié, conectar el agente</a>
+  </div>
+  {% if replaced %}<p class="footnote center mt-3">La clave anterior dejó de funcionar. Actualízala en tu servidor.</p>{% endif %}
+</section>
+{% endblock %}

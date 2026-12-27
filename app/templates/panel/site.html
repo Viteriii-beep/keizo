@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile, kpi, meter, copy_block, bar_chart %}
+{% block title %}{{ site.domain }} · {{ app_name }}{% endblock %}
+{% block scripts %}<script src="/static/live.js?v={{ version }}" defer></script>{% endblock %}
+{% block content %}
+{% set d = dashboard %}
+{% set hosted = platform and platform.hosted and not site.agent_last_seen_at %}
+{% set down = watch and watch.status == "down" and not watch.confirming %}
+<a class="back" href="/panel">{{ icon("chevron", 16) }} Mis sitios</a>
+{% include "partials/plan_banner.html" %}
+<div class="page-head fade-up">
+  <div>
+    <h1>{{ site.domain }}</h1>
+    <div class="mt-2">
+      {% if d.online %}<span class="status status-online"><span class="status-dot live"></span>Protegiendo ahora{% if site.agent_mode == "monitor" %} · modo monitor{% endif %}</span>
+      {% elif down %}<span class="status status-down"><span class="status-dot live"></span>Web caída · {{ watch.down_since|hace }}</span>
+      {% elif site.agent_last_seen_at %}<span class="status status-offline"><span class="status-dot"></span>Agente desconectado · última señal {{ site.agent_last_seen_at.strftime("%d/%m %H:%M") }} UTC</span>
+      {% elif watch %}<span class="status status-online"><span class="status-dot live"></span>Vigilando 24/7{% if platform and platform.key != "web" %} · {{ platform.name }}{% endif %}</span>
+      {% elif not site.verified_at %}<span class="status status-waiting"><span class="status-dot live"></span>Revisando tu web</span>
+      {% else %}<span class="status status-waiting"><span class="status-dot live"></span>Esperando al agente</span>{% endif %}
+    </div>
+  </div>
+  {% if not site.verified_at %}
+  {% elif hosted %}<a class="btn btn-glass btn-sm" href="#conectar">{{ icon("seal", 16) }} Sello de confianza</a>
+  {% else %}<a class="btn btn-glass btn-sm" href="#conectar">{{ icon("code", 16) }} Conectar el agente</a>{% endif %}
+</div>
+
+{% include "partials/live.html" %}
+
+{% if watch %}
+<section class="glass card watch mt-4 fade-up" aria-labelledby="watch-title">
+  <div class="watch-head">
+    {{ tile("pulse", "red" if down else "green", 20, "tile-lg") }}
+    <div class="row-body">
+      <h2 class="card-title" id="watch-title">Vigilancia 24/7</h2>
+      <p class="footnote">Visitamos tu web cada 5 minutos, como lo haría un cliente.</p>
+    </div>
+    {% if down %}<span class="pill pill-red"><span class="status-dot live"></span> Caída</span>
+    {% elif watch.confirming %}<span class="pill pill-orange"><span class="status-dot live"></span> Confirmando</span>
+    {% else %}<span class="pill pill-green"><span class="status-dot live"></span> En línea</span>{% endif %}
+  </div>
+  <dl class="watch-stats">
+    <div><dt>Disponibilidad 24&nbsp;h</dt><dd>{{ watch.uptime }}</dd></div>
+    <div><dt>Respuesta</dt><dd>{% if watch.response_ms is not none %}{{ watch.response_ms|miles }} <small>ms</small>{% else %}—{% endif %}</dd></div>
+    {% if watch.tls_status == "ok" and watch.tls_days is not none %}
+    <div><dt>SSL vence en</dt><dd{% if watch.tls_days < 14 %} class="is-warn"{% endif %}>{{ watch.tls_days }} <small>días</small></dd></div>
+    {% else %}
+    <div><dt>Certificado SSL</dt><dd class="is-warn">{{ "Sin HTTPS" if watch.tls_status == "unavailable" else ("Con problemas" if watch.tls_status else "—") }}</dd></div>
+    {% endif %}
+    <div><dt>Última revisión</dt><dd class="watch-when">{{ watch.checked_at|hace }}</dd></div>
+  </dl>
+  {%- set state_labels = {"up": "en línea", "partial": "con caídas", "down": "caída", "none": "sin datos"} %}
+  <div class="uptime" role="img" aria-label="Disponibilidad por hora, últimas 24 horas">
+    {% for h in watch.hours %}<span class="uptime-bar uptime-{{ h.state }}" title="{{ 'Esta hora' if h.hours_ago == 0 else 'Hace ' ~ h.hours_ago ~ ' h' }}: {{ state_labels[h.state] }}"></span>{% endfor %}
+  </div>
+  <div class="uptime-axis"><span>Hace 24 h</span><span>Ahora</span></div>
+</section>
+{% endif %}
+
+{% if site.verified_at and not hosted %}
+<section class="kpis{% if watch %} mt-4{% endif %}">
+  {{ kpi("Bloqueados hoy", d.blocked_today|miles, "ataques detenidos", "red", "shield-check", d.blocked_today) }}
+  {{ kpi("Últimos 7 días", d.blocked_week|miles, "ataques detenidos", "sky", "ban", d.blocked_week) }}
+  {{ kpi("Total bloqueados", d.blocked_total|miles, "desde que conectaste", "", "chart", d.blocked_total) }}
+  {{ kpi("Visitas revisadas", d.inspected|miles, "por el agente", "blue", "eye", d.inspected) }}
+</section>
+{% endif %}
+
+{% if d.blocked_total %}
+<section class="glass card mt-4" data-reveal>
+  <div class="list-head"><h2>Ataques bloqueados</h2><span class="footnote">Últimos 14 días</span></div>
+  {{ bar_chart(d.daily, d.daily_max, "value", none, "Ataques bloqueados por día", "site") }}
+</section>
+
+<div class="grid-2 mt-4">
+  <section data-reveal>
+    <div class="list-head"><h2>Tipos de ataque</h2><span class="footnote">30 días</span></div>
+    <ul class="glass list plain">
+      {% for c in d.categories %}
+      <li><div class="row"><div class="row-body"><div class="row-title">{{ attack_labels.get(c.key, c.key) }}</div>{{ meter(c.pct, "cat" ~ loop.index) }}</div><span class="row-value">{{ c.count|miles }}</span></div></li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section data-reveal data-delay="100">
+    <div class="list-head"><h2>IPs más agresivas</h2><span class="footnote">7 días</span></div>
+    <ul class="glass list plain">
+      {% for ip in d.top_ips %}
+      <li><div class="row"><div class="row-body"><div class="row-title"><code>{{ ip.ip }}</code></div><div class="row-subtitle">Último intento {{ ip.last.strftime("%d/%m %H:%M") }}</div></div><span class="row-value">{{ ip.count|miles }}</span></div></li>
+      {% else %}
+      <li><div class="row"><div class="row-body muted">Sin ataques en los últimos 7 días.</div></div></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="mt-4" data-reveal>
+  <div class="list-head"><h2>Últimos ataques detenidos</h2><div class="plan-strip"><span class="footnote">Historial de {{ plan.history_days }} días{% if plan.key != "pro" %} · <a href="/precios">Pro: 90 días</a>{% endif %}</span><a class="btn btn-glass btn-sm" href="/panel/sitios/{{ site.id }}/ataques.csv">{{ icon("download", 16) }} Exportar</a></div></div>
+  <ul class="glass list">
+    {% for e in d.recent %}
+    {% set first = e.categories.split(",")[0] %}
+    <li>
+      <details class="row-details">
+        <summary class="row">
+          {{ tile("ban", "red" if e.action == "block" else "orange", 16) }}
+          <div class="row-body">
+            <div class="row-title">{{ attack_labels.get(first, first) }}</div>
+            <div class="row-subtitle"><code>{{ e.method }} {{ e.path[:70] }}</code></div>
+          </div>
+          <span class="row-value hide-mobile">{{ e.occurred_at.strftime("%d/%m %H:%M") }}</span>
+          <span class="chevron">{{ icon("chevron", 18) }}</span>
+        </summary>
+        <div class="details-body">
+          <dl class="kv">
+            <dt>Acción</dt><dd>{{ "Bloqueado" if e.action == "block" else "Detectado (modo monitor)" }}</dd>
+            <dt>Fecha</dt><dd>{{ e.occurred_at.strftime("%d/%m/%Y %H:%M:%S") }} UTC</dd>
+            <dt>IP</dt><dd><code>{{ e.client_ip }}</code></dd>
+            <dt>Puntaje de riesgo</dt><dd>{{ e.score }}</dd>
+            {% if e.snippet %}<dt>Lo que intentó</dt><dd><code>{{ e.snippet }}</code></dd>{% endif %}
+            {% if e.user_agent %}<dt>Navegador</dt><dd class="footnote">{{ e.user_agent }}</dd>{% endif %}
+            <dt>Reglas</dt><dd class="footnote">{{ e.rules.replace(",", ", ") }}</dd>
+          </dl>
+        </div>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if site.verified_at %}
+<section class="mt-5" id="conectar">
+{% if hosted %}
+  <div class="list-head"><h2>Protección de tu web</h2></div>
+  <div class="grid-2">
+    <div class="glass card glow-border stack" data-reveal>
+      {{ tile("shield-check", "gradient", 20, "tile-lg") }}
+      <h3 class="card-title">{{ platform.name }} cuida tu servidor</h3>
+      <p class="muted small">Tu web está en {{ platform.name }}: ellos administran y actualizan el servidor, así que no hay nada que instalar. {{ app_name }} la vigila 24/7 desde afuera y te muestra aquí si responde, qué tan rápido y cuándo vence su SSL.</p>
+    </div>
+    <div class="glass card stack" data-reveal data-delay="100">
+      {{ tile("seal", "sky", 20, "tile-lg") }}
+      <h3 class="card-title">Sello de confianza</h3>
+      <p class="muted small">Muestra a tus clientes que tu web está vigilada 24/7. Se actualiza solo.</p>
+      <div class="badge-preview"><img src="/badge/{{ site.public_id }}.svg" alt="Sello de protección de {{ app_name }}" height="28"></div>
+      {{ copy_block("snippet-badge", "<a href=\"" ~ public_url ~ "\"><img src=\"" ~ public_url ~ "/badge/" ~ site.public_id ~ ".svg\" alt=\"Protegido por " ~ app_name ~ "\" height=\"28\"></a>", true) }}
+    </div>
+  </div>
+{% else %}
+  {%- set first = "wsgi" if platform and platform.key == "django" else ("asgi" if platform and platform.kind == "python" else ("proxy" if platform else "asgi")) %}
+  <div class="list-head"><h2>Conectar el agente</h2>{% if platform and platform.key != "web" %}<span class="footnote">Tu web usa {{ platform.name }}</span>{% endif %}</div>
+  <p class="footnote ai-shield-note">{{ icon("shield-check", 16) }}<span>Incluye el <strong>Escudo anti-IA</strong>: desarma ataques camuflados, frena a las IAs que prueban variantes, protege tu chatbot de la inyección de prompt y bloquea a los atacantes de toda la red {{ app_name }}.</span></p>
+  <div class="grid-2">
+    <div class="glass card glow-border stack" data-reveal>
+      {{ tile("key", "gradient", 20, "tile-lg") }}
+      <h3 class="card-title">Clave del agente</h3>
+      {% if site.api_key_prefix %}
+        <p class="muted small">Clave activa: <code>{{ site.api_key_prefix }}…</code>. Úsala en tu servidor como <code>KAIZO_API_KEY</code>.</p>
+      {% else %}
+        <p class="muted small">Crea la clave para conectar el agente con este panel.</p>
+      {% endif %}
+      <form method="post" action="/panel/sitios/{{ site.id }}/clave">
+        <button class="btn {% if site.api_key_prefix %}btn-glass{% endif %} btn-block" type="submit">{{ icon("key", 18) }} {{ "Crear una clave nueva" if site.api_key_prefix else "Crear clave del agente" }}</button>
+      </form>
+    </div>
+    <div class="glass card stack" data-reveal data-delay="100">
+      {{ tile("seal", "sky", 20, "tile-lg") }}
+      <h3 class="card-title">Sello de confianza</h3>
+      <p class="muted small">Muestra a tus clientes que tu web está protegida. Se actualiza solo.</p>
+      <div class="badge-preview"><img src="/badge/{{ site.public_id }}.svg" alt="Sello de protección de {{ app_name }}" height="28"></div>
+      {{ copy_block("snippet-badge", "<a href=\"" ~ public_url ~ "\"><img src=\"" ~ public_url ~ "/badge/" ~ site.public_id ~ ".svg\" alt=\"Protegido por " ~ app_name ~ "\" height=\"28\"></a>", true) }}
+    </div>
+  </div>
+
+  <ul class="glass list mt-4" data-reveal>
+{%- set order = {"proxy": ("proxy", "asgi", "wsgi"), "wsgi": ("wsgi", "asgi", "proxy")}.get(first, ("asgi", "wsgi", "proxy")) %}
+{% for option in order %}
+{% if option == "asgi" %}
+    <li>
+      <details class="row-details" {% if not site.agent_last_seen_at and first == "asgi" %}open{% endif %}>
+        <summary class="row">{{ tile("code", "deep") }}<div class="row-body"><div class="row-title">FastAPI o Starlette</div><div class="row-subtitle">Una línea en tu app</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+        <div class="details-body">
+          {{ copy_block("snippet-asgi", "pip install kaizo-agent\n\nfrom kaizo_agent import KaizoMiddleware\n\napp.add_middleware(\n    KaizoMiddleware,\n    api_key=os.environ[\"KAIZO_API_KEY\"],\n    endpoint=\"" ~ public_url ~ "\",\n)") }}
+        </div>
+      </details>
+    </li>
+{% elif option == "wsgi" %}
+    <li>
+      <details class="row-details" {% if not site.agent_last_seen_at and first == "wsgi" %}open{% endif %}>
+        <summary class="row">{{ tile("code", "teal") }}<div class="row-body"><div class="row-title">Flask o Django</div><div class="row-subtitle">Middleware WSGI</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+        <div class="details-body">
+          {{ copy_block("snippet-wsgi", "pip install kaizo-agent\n\nfrom kaizo_agent import KaizoWSGIMiddleware\n\napp.wsgi_app = KaizoWSGIMiddleware(\n    app.wsgi_app,\n    api_key=os.environ[\"KAIZO_API_KEY\"],\n    endpoint=\"" ~ public_url ~ "\",\n)") }}
+        </div>
+      </details>
+    </li>
+{% else %}
+    <li>
+      <details class="row-details" {% if not site.agent_last_seen_at and first == "proxy" %}open{% endif %}>
+        <summary class="row">{{ tile("terminal", "gray") }}<div class="row-body"><div class="row-title">Cualquier otra web</div><div class="row-subtitle">WordPress, PHP, Node, Ruby… en modo proxy</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+        <div class="details-body">
+          <p>El agente se pone delante de tu web y revisa cada visita antes de dejarla pasar. Necesitas acceso a tu servidor (VPS o similar); en un hosting compartido, {{ app_name }} ya vigila tu web 24/7 desde afuera.</p>
+          {{ copy_block("snippet-proxy", "pip install \"kaizo-agent[proxy]\"\n\nkaizo-agent proxy \\\n  --upstream http://127.0.0.1:3000 \\\n  --port 8080 \\\n  --api-key $KAIZO_API_KEY \\\n  --endpoint " ~ public_url) }}
+          <p class="footnote">Consejo: los primeros días usa <code>--mode monitor</code> para ver qué bloquearía sin bloquear nada.</p>
+        </div>
+      </details>
+    </li>
+{% endif %}
+{% endfor %}  </ul>
+{% endif %}
+</section>
+{% endif %}
+
+{% if not site.verified_at %}
+<section class="glass confirm-callout mt-5 fade-up">
+  {{ tile("seal", "gradient", 20, "tile-lg") }}
+  <div class="row-body">
+    <div class="confirm-title">Tu web ya está conectada y vigilada</div>
+    <p class="footnote mt-1">Último paso, en 1 minuto y sin tocar código: confirma que es tuya para activar tu sello de confianza{% if not (platform and platform.hosted) %}, el agente que bloquea ataques{% endif %} y el análisis profundo.</p>
+  </div>
+  <a class="btn" href="/panel/sitios/{{ site.id }}/confirmar">Confirmar ahora</a>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block title %}Mi plan · {{ app_name }}{% endblock %}
+{% block track %}off{% endblock %}
+{% block content %}
+<div class="page-head fade-up">
+  <div>
+    <span class="eyebrow"><span class="eyebrow-dot">{{ icon("user", 12, 2.4) }}</span>{{ user.email }}</span>
+    <h1 class="mt-3">Mi plan</h1>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="glass card stack glow-border fade-up fade-up-2">
+    <div class="price-head">
+      {{ tile("seal" if plan.key == "pro" else "kaizo", "gradient", 20, "tile-lg") }}
+      <div>
+        <h2 class="card-title">{{ "Prueba Pro" if state.trial else "Plan " ~ plan.name }}</h2>
+        {% if state.trial %}
+          <span class="pill pill-blue">Quedan {{ state.days_left }} {{ "día" if state.days_left == 1 else "días" }} · termina el {{ user.trial_until.strftime("%d/%m/%Y") }}</span>
+        {% elif state.paid %}
+          {% if user.subscription_status == "cancelled" %}
+            <span class="pill pill-orange">Cancelado · activo hasta el {{ user.pro_until.strftime("%d/%m/%Y") }}</span>
+          {% elif user.subscription_status == "past_due" %}
+            <span class="pill pill-orange">Cobro pendiente · activo hasta el {{ user.pro_until.strftime("%d/%m/%Y") }}</span>
+          {% else %}
+            <span class="pill pill-green">Activo · se renueva el {{ user.pro_until.strftime("%d/%m/%Y") }}</span>
+          {% endif %}
+        {% else %}
+          <span class="pill pill-gray">Gratis</span>
+        {% endif %}
+      </div>
+    </div>
+    <dl class="kv">
+      <dt>Sitios incluidos</dt><dd>{{ plan.max_sites }}</dd>
+      <dt>Historial de ataques</dt><dd>{{ plan.history_days }} días</dd>
+    </dl>
+    {% if state.trial %}
+      <p class="muted small">Tienes todas las funciones de Pro. Al terminar la prueba pasas al plan Gratis automáticamente: nunca te cobramos sin tu permiso.</p>
+    {% endif %}
+    {% if not state.paid %}
+      {% if payments_enabled %}
+        <form method="post" action="/pago/checkout" data-once>
+          <button class="btn btn-block" type="submit">Suscribirme a Pro · {{ pro_price }} USD/mes</button>
+        </form>
+      {% else %}
+        <a class="btn btn-block" href="/precios">Ver el plan Pro</a>
+      {% endif %}
+    {% elif user.subscription_status != "cancelled" %}
+      <form method="post" action="/cuenta/plan/cancelar">
+        <button class="btn btn-danger btn-block" type="submit">Cancelar la suscripción</button>
+      </form>
+      <p class="footnote">No se te vuelve a cobrar y conservas Pro hasta el {{ user.pro_until.strftime("%d/%m/%Y") }}.</p>
+    {% endif %}
+  </section>
+
+  <section class="fade-up fade-up-3">
+    <div class="list-head"><h2>Pagos</h2><span class="footnote">Procesados por {{ payment_provider_name() }}</span></div>
+    <ul class="glass list plain">
+      {% for p in payments %}
+      <li><div class="row">{{ tile("receipt", "green", 16) }}<div class="row-body"><div class="row-title">{{ app_name }} Pro{% if p.provider.endswith("_sandbox") %} <span class="pill pill-gray">Prueba</span>{% endif %}</div><div class="row-subtitle">{{ p.created_at.strftime("%d/%m/%Y") }} · <code>{{ p.intent_id[:18] }}</code></div></div><span class="row-value">{{ "%.2f"|format(p.amount_in_cents / 100) }} {{ p.currency }}</span></div></li>
+      {% else %}
+      <li><div class="row"><div class="row-body muted">Todavía no hay pagos.</div></div></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

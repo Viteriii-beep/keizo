@@ -1,0 +1,112 @@
+{# Centro en vivo: tu web dentro del domo de Keizo, con los ataques y revisiones reales. Lo anima /static/live.js.
+   Variables: site, live (services/live.py:snapshot) #}
+{% from "partials/ui.html" import icon %}
+{% set s = live.stats %}
+{% set has_agent = site.agent_last_seen_at is not none %}
+{% set mode = "down" if s.status == "down" else ("shield" if s.agent == "online" else ("offline" if s.agent == "offline" else "watch")) %}
+{% set mode_text = {"down": "Web caída", "shield": "Escudo activo", "offline": "Agente desconectado", "watch": "Vigilancia 24/7"}[mode] %}
+{# Modos que solo pone live.js con eventos reales: combat, detect, hold (atacante a la vista) y clear (amenaza neutralizada). #}
+<section class="glass live-center fade-up" id="en-vivo" data-live="/panel/sitios/{{ site.id }}/en-vivo.json" aria-labelledby="live-title">
+  <div class="live-head">
+    <div>
+      <div class="live-title-row">
+        <h2 id="live-title">Centro en vivo</h2>
+        <span class="live-badge" data-live-badge><span class="live-badge-dot"></span><span data-live-badge-text>EN VIVO</span></span>
+      </div>
+      <p class="footnote mt-1">Lo que pasa en {{ site.domain }} ahora mismo. Datos reales, al segundo.</p>
+    </div>
+    <div class="live-head-side">
+      {% if wa and wa.state in ("on", "paused") %}{% include "partials/whatsapp_pill.html" %}{% endif %}
+      <time class="live-clock" data-live-clock aria-hidden="true">--:--:--</time>
+    </div>
+  </div>
+
+  {% if wa and wa.state not in ("on", "paused") %}{% include "partials/whatsapp.html" %}
+  {% elif wa and wa.celebrate %}{% include "partials/whatsapp_done.html" %}{% endif %}
+
+  <div class="live-grid">
+    <div class="live-stage" data-live-stage>
+      <canvas class="live-canvas" data-live-canvas role="img" aria-label="{{ site.domain }} en vivo dentro del escudo de Keizo: ataques bloqueados y revisiones de la vigilancia 24/7"></canvas>
+      <div class="live-mode" data-live-mode="{{ mode }}" role="status"><span class="live-mode-dot"></span><span data-live-mode-text>{{ mode_text }}</span></div>
+      <div class="live-toast" data-live-toast hidden>{{ icon("shield-check", 18, 2.2) }}<span>Protección activada</span></div>
+      <div class="live-legend" aria-hidden="true">
+        <span><i class="lg lg-attack"></i>Ataque bloqueado</span>
+        <span><i class="lg lg-ping"></i>Revisión 24/7</span>
+      </div>
+    </div>
+
+    <div class="live-side">
+      {# Defensa en tiempo real: aparece sola mientras Keizo combate a un atacante real (la llena live.js). #}
+      <section class="defense" data-defense hidden aria-labelledby="defense-title">
+        <div class="defense-head">
+          <span class="defense-state"><span class="defense-dot"></span><span id="defense-title" data-def-state>Defensa en curso</span></span>
+          <span class="defense-timer"><span data-def-timer-label>Combate</span> <time data-def-timer>00:00</time></span>
+        </div>
+        <div class="defense-type">
+          <h3 class="defense-label" data-def-label></h3>
+          <span class="defense-sev" data-def-sev></span>
+        </div>
+        <p class="defense-what" data-def-what></p>
+        <div class="defense-origin"><span class="defense-origin-tag">Atacante</span><code data-def-ip></code><span class="defense-path" data-def-path></span></div>
+        <div class="defense-how">
+          <span class="defense-kicker">Cómo lo está combatiendo</span>
+          <p data-def-how></p>
+        </div>
+        <ol class="defense-steps" aria-live="polite">
+          {% for key, title in [("detect", "Detectado"), ("block", "Bloqueado"), ("ban", "IP expulsada"), ("retreat", "Hasta que se rinda")] %}
+          <li class="defense-step is-pending" data-def-step="{{ key }}">
+            <span class="defense-step-icon" aria-hidden="true"></span>
+            <div class="defense-step-body"><b data-def-step-title>{{ title }}</b><span data-def-step-text></span></div>
+          </li>
+          {% endfor %}
+        </ol>
+        <div class="defense-meter">
+          <div class="defense-meter-head"><span>Control de la amenaza</span><b data-def-pct>0 %</b></div>
+          <div class="defense-meter-track"><i data-def-bar></i></div>
+        </div>
+        <p class="defense-wa" data-def-wa hidden></p>
+        <p class="defense-more" data-def-more hidden></p>
+      </section>
+
+      <div class="live-stats">
+        {% if has_agent %}
+        <div class="live-stat"><span class="live-stat-label">Bloqueados hoy</span><span class="live-stat-value" data-stat="blocked_today">{{ s.blocked_today|miles }}</span></div>
+        <div class="live-stat"><span class="live-stat-label">Visitas revisadas</span><span class="live-stat-value" data-stat="inspected">{{ s.inspected|miles }}</span></div>
+        {% else %}
+        <div class="live-stat"><span class="live-stat-label">Disponibilidad 24&nbsp;h</span><span class="live-stat-value" data-stat="uptime">{{ s.uptime_label }}</span></div>
+        <div class="live-stat"><span class="live-stat-label">Revisiones hoy</span><span class="live-stat-value" data-stat="checks_today">{{ s.checks_today|miles }}</span></div>
+        {% endif %}
+        <div class="live-stat"><span class="live-stat-label">Respuesta</span><span class="live-stat-value" data-stat="response_ms">{{ s.response_ms|miles }}<small{% if s.response_ms is none %} hidden{% endif %}> ms</small></span></div>
+        <div class="live-stat"><span class="live-stat-label" data-stat-label="calm">{{ "Caída desde" if s.status == "down" else "Sin caídas" }}</span><span class="live-stat-value live-timer{% if s.status == 'down' %} is-red{% endif %}" data-stat="calm">—</span></div>
+      </div>
+
+      <div class="live-feed-head"><span>Registro en vivo</span><span class="footnote">Lo más reciente arriba</span></div>
+      <ol class="live-feed" data-live-feed aria-live="polite">
+        {% for e in live.feed %}
+        {% if e.kind == "attack" %}
+        <li class="feed-item feed-attack">
+          <span class="feed-dot"></span>
+          <div class="feed-body">
+            <div class="feed-title"><span class="feed-name">{{ e.label }}</span><span class="feed-tag">{{ "Bloqueado" if e.blocked else "Detectado" }}</span></div>
+            <div class="feed-sub"><code>{{ e.ip }}</code> · {{ e.path }}</div>
+          </div>
+          <time class="feed-time" datetime="{{ e.at }}">{{ e.ago }}</time>
+        </li>
+        {% else %}
+        <li class="feed-item feed-check{% if not e.ok %} feed-fail{% endif %}">
+          <span class="feed-dot"></span>
+          <div class="feed-body">
+            <div class="feed-title"><span class="feed-name">Revisión 24/7</span><span class="feed-tag">{% if e.ok %}{{ e.status }} · {{ e.ms|miles }} ms{% else %}Sin respuesta{% endif %}</span></div>
+            <div class="feed-sub">{{ "Tu web respondió como a un cliente" if e.ok else (e.error or "No respondió") }}</div>
+          </div>
+          <time class="feed-time" datetime="{{ e.at }}">{{ e.ago }}</time>
+        </li>
+        {% endif %}
+        {% else %}
+        <li class="feed-empty" data-live-empty>Todo tranquilo. Aquí aparece al instante cada ataque bloqueado y cada revisión de tu web.</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+  <script type="application/json" id="live-data">{{ live|tojson }}</script>
+</section>
