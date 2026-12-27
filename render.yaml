@@ -1,7 +1,7 @@
 # Despliegue en Render (plan gratuito). En Render: New → Blueprint → elige este repositorio.
 services:
   - type: web
-    name: kaizo
+    name: keizo
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
@@ -16,9 +16,9 @@ services:
       # mysql://usuario:clave@gateway01.us-east-1.prod.aws.tidbcloud.com:4000/kaizo
       - key: DATABASE_URL
         sync: false
-      # La dirección pública final, por ejemplo https://kaizo.onrender.com o tu dominio.
+      # La dirección pública final (subdominio gratis de Render).
       - key: PUBLIC_URL
-        sync: false
+        value: https://keizo.onrender.com
       - key: ADMIN_USER
         value: admin
       - key: ADMIN_PASSWORD
