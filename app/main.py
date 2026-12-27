@@ -95,8 +95,6 @@ async def _whatsapp_follow_ups() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
-    with SessionLocal() as db:
-        plans.backfill_trials(db)
     tasks = [asyncio.create_task(_whatsapp_follow_ups())]
     if paypal.is_configured():
         tasks.append(asyncio.create_task(_paypal_renewals()))

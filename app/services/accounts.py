@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from ..db import utcnow
 from ..models import User, UserSession
 from ..security import DUMMY_PASSWORD_HASH, hash_password, hash_token, new_session_token, verify_password
-from .plans import start_trial
 
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s.]{1,63}(?:\.[^@\s.]{1,63})+$")
 MIN_PASSWORD = 10
@@ -42,7 +41,6 @@ def create_user(db: Session, email: str, password: str) -> User:
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise AccountError("Ya existe una cuenta con ese correo. Inicia sesión.")
     user = User(email=email, password_hash=hash_password(password))
-    start_trial(user)
     db.add(user)
     db.commit()
     return user

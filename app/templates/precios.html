@@ -5,7 +5,7 @@
 <div class="section-head fade-up">
   <span class="kicker">Precios</span>
   <h1 class="title">Protección seria. <span class="dim">Precio justo.</span></h1>
-  <p class="lead">Toda cuenta nueva incluye 3 días de Pro gratis, sin tarjeta. Después eliges: sigues gratis o activas Pro.</p>
+  <p class="lead">Empieza con el plan Gratis y protege tu web hoy. Cuando lo necesites, activa Pro y desbloquea todo. Cancela cuando quieras.</p>
 </div>
 {% if state and state.trial %}
 <div class="alert alert-info trial-note fade-up" role="status">{{ icon("clock", 18) }}<span><strong>Estás en tu prueba Pro:</strong> te quedan {{ state.days_left }} {{ "día" if state.days_left == 1 else "días" }}. Actívalo para no perder tus sitios extra ni tu historial.</span></div>
@@ -56,7 +56,7 @@
         <button class="btn btn-block" type="submit">Suscribirme a Pro</button>
       </form>
     {% else %}
-      <a class="btn btn-block" href="/registro?next=/precios">{{ icon("seal", 18) }} Probar 3 días gratis</a>
+      <a class="btn btn-block" href="/registro?next=/precios">{{ icon("seal", 18) }} Activar Pro</a>
     {% endif %}
   </article>
 </div>
@@ -70,8 +70,8 @@
 <section class="section-tight narrow" data-reveal>
   <div class="list-head"><h2>Preguntas frecuentes</h2></div>
   <ul class="glass list">
-    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Cómo funciona la prueba de 3 días?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
-      <div class="details-body"><p>Al crear tu cuenta tienes Pro completo durante 3 días, sin poner tarjeta. Al terminar pasas al plan Gratis automáticamente; si quieres seguir con Pro, lo activas con un clic.</p></div></details></li>
+    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Puedo empezar gratis?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+      <div class="details-body"><p>Sí. El plan Gratis protege tu web sin costo ni tarjeta. Cuando quieras más sitios, más historial o exportar tus ataques a Excel, activas Pro con un clic.</p></div></details></li>
     <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Es seguro pagar?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
       <div class="details-body"><p>Sí. El pago lo procesa {{ payment_provider_name() }}. {{ app_name }} nunca ve ni guarda los datos de tu tarjeta ni de tu cuenta.</p></div></details></li>
     <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">¿Puedo cancelar cuando quiera?</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
