@@ -45,7 +45,7 @@
 
   <header class="nav">
     <div class="nav-inner">
-      <a class="brand" href="/" aria-label="{{ app_name }}, inicio"{% if request and request.url.path in ['/registro', '/entrar'] %} style="visibility:hidden" aria-hidden="true" tabindex="-1"{% endif %}>
+      <a class="brand" href="/" aria-label="{{ app_name }}, inicio"{% if request and request.url.path == '/registro' %} style="visibility:hidden" aria-hidden="true" tabindex="-1"{% endif %}>
         {{ logo(32, "nav") }}{{ app_name }}
       </a>
       <nav class="nav-links" aria-label="Principal">
