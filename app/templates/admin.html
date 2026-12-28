@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, kpi, meter, bar_chart %}
+{% from "partials/ui.html" import icon, kpi, meter, bar_chart, copy_block %}
 {% block title %}Métricas · {{ app_name }}{% endblock %}
 {% block track %}off{% endblock %}
 {% block content %}
@@ -12,41 +12,45 @@
   <form method="post" action="/admin/salir"><button class="btn btn-glass btn-sm" type="submit">{{ icon("logout", 16) }} Salir</button></form>
 </div>
 
-{# Correo (SMTP) desde el que Keizo envía los avisos a los clientes. Se pega una vez; queda guardado en la base. #}
+{# Correo desde el que Keizo envía códigos y avisos. Se conecta una vez con un script de Google (ver mail_config.py). #}
 <section class="glass card mail-card fade-up" id="correo" aria-labelledby="admin-mail-title">
   <div class="mail-head">
     <span class="mail-app" aria-hidden="true">{{ icon("mail", 22, 2) }}</span>
     <div class="row-body">
       <h2 class="card-title" id="admin-mail-title">Correo de avisos</h2>
-      <p class="footnote">Desde aquí salen los avisos por correo a tus clientes. Pega el Gmail una vez y queda guardado (sobrevive a los reinicios).</p>
+      <p class="footnote">El Gmail desde el que Keizo envía los códigos y los avisos a tus clientes.</p>
     </div>
     {% if mail.enabled %}<span class="pill pill-green"><span class="status-dot live"></span> Activo</span>
-    {% else %}<span class="pill pill-red">Sin configurar</span>{% endif %}
+    {% else %}<span class="pill pill-red">Sin conectar</span>{% endif %}
   </div>
 
-  {%- set mnote = {"guardado": "Correo guardado. Los avisos a tus clientes ya salen por este correo.", "prueba_ok": "Correo de prueba enviado. Revisa la bandeja de " ~ mail.user ~ " (mira también Spam).", "quitado": "Quitamos la configuración de correo."} %}
-  {%- set merr = {"prueba_falla": "No se pudo enviar la prueba. Revisa la contraseña de aplicación de Gmail.", "sin_config": "Primero guarda el correo."} %}
-  {% if mnote.get(mail.notice) %}<p class="mail-note is-ok">{{ mnote.get(mail.notice) }}</p>{% endif %}
-  {% if merr.get(mail.error) %}<p class="mail-note is-error">{{ merr.get(mail.error) }}</p>{% endif %}
+  {%- set notes = {"conectado": "¡Conectado! La prueba salió bien. Revisa la bandeja de tu Gmail.", "prueba": "Prueba enviada. Revisa la bandeja de tu Gmail."} %}
+  {% if mail.error %}<p class="mail-note is-error" role="alert">{{ mail.error }}</p>
+  {% elif mail.notice in notes %}<p class="mail-note is-ok">{{ notes[mail.notice] }}</p>{% endif %}
 
-  {% if mail.from_env %}
-  <p class="mail-text">Configurado por variables de entorno (Render). Enviando desde <strong>{{ mail.user }}</strong>.</p>
-  {% else %}
-  <form class="mail-form" method="post" action="/admin/correo">
-    <div class="field"><label for="m-user">Correo que envía (usuario)</label><input class="input" id="m-user" name="user" type="email" autocomplete="off" value="{{ mail.user }}" placeholder="keizoavisos@gmail.com" required></div>
-    <div class="field"><label for="m-pass">Contraseña de aplicación (16 letras de Gmail)</label><input class="input" id="m-pass" name="password" type="password" autocomplete="off" placeholder="{{ '•••• guardada — déjala vacía para no cambiarla' if mail.has_password else 'pégala aquí' }}"{% if not mail.has_password %} required{% endif %}></div>
-    <div class="field"><label for="m-name">Nombre del remitente</label><input class="input" id="m-name" name="from_name" value="{{ mail.from_name }}" placeholder="Keizo"></div>
-    <input type="hidden" name="host" value="smtp.gmail.com">
-    <input type="hidden" name="port" value="465">
-    <button class="btn btn-sm" type="submit">{{ icon("mail", 16) }} Guardar correo</button>
+  {% if mail.connected %}
+  <div class="mail-row">
+    <p class="mail-text">Enviando desde <strong>{{ mail.from }}</strong>.</p>
+    <div class="mail-actions">
+      <form method="post" action="/admin/correo/prueba"><button class="btn btn-glass btn-sm" type="submit">Enviar prueba</button></form>
+      <form method="post" action="/admin/correo/quitar"><button class="btn btn-glass btn-sm" type="submit">Desconectar</button></form>
+    </div>
+  </div>
+  {% elif not mail.enabled %}
+  <ol class="mail-steps">
+    <li>Con el Gmail de Keizo abierto, entra a <a href="https://script.google.com/create" target="_blank" rel="noopener">script.google.com/create</a>, borra lo que haya y pega este código:</li>
+  </ol>
+  {{ copy_block("mail-script", mail.code) }}
+  <ol class="mail-steps" start="2">
+    <li>Toca <strong>Implementar → Nueva implementación</strong> y elige el tipo <strong>Aplicación web</strong>.</li>
+    <li>En «Ejecutar como» deja <strong>Yo</strong>; en «Quién tiene acceso» elige <strong>Cualquier persona</strong>. Toca <strong>Implementar</strong> y autoriza con ese Gmail.</li>
+    <li>Copia la <strong>URL de la aplicación web</strong> (termina en /exec) y pégala aquí:</li>
+  </ol>
+  <form class="mail-form" method="post" action="/admin/correo" data-loading="Probando…">
+    <div class="field"><label for="m-from">Gmail de Keizo</label><input class="input" id="m-from" name="sender" type="email" autocomplete="off" value="{{ mail.from }}" required></div>
+    <div class="field"><label for="m-url">URL de la aplicación web</label><input class="input" id="m-url" name="script_url" type="url" autocomplete="off" value="{{ mail.url }}" placeholder="https://script.google.com/macros/s/…/exec" required></div>
+    <div><button class="btn btn-sm" type="submit">Conectar y probar</button></div>
   </form>
-  {% endif %}
-
-  {% if mail.enabled %}
-  <div class="mail-actions">
-    <form method="post" action="/admin/correo/prueba"><button class="btn btn-glass btn-sm" type="submit">Enviar prueba</button></form>
-    {% if not mail.from_env %}<form method="post" action="/admin/correo/quitar"><button class="btn btn-glass btn-sm" type="submit">Quitar</button></form>{% endif %}
-  </div>
   {% endif %}
 </section>
 

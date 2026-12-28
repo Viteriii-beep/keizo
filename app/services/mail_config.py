@@ -1,124 +1,110 @@
-"""Configuración del correo SMTP de Keizo, tomada de las variables de entorno o, si no, de la base de datos.
+"""Desde dónde envía Keizo sus correos: un script de Google (HTTPS) o SMTP.
 
-En producción (Render con repositorio público) la contraseña de aplicación no puede ir en el código ni es
-cómodo ponerla en variables de entorno, así que el dueño la pega una sola vez en su panel de /admin y se
-guarda en la tabla app_settings (Neon). Así sobrevive a los reinicios. Las variables de entorno tienen
-prioridad: si SMTP_* está definido en el entorno, se usa eso y la base se ignora.
+El plan gratuito de Render bloquea los puertos SMTP (25, 465 y 587), así que ahí se envía con un pequeño
+script de Google Apps Script instalado en el Gmail de Keizo: recibe el correo por HTTPS y lo manda desde ese
+mismo Gmail. El dueño lo conecta una vez en /admin y queda guardado en la tabla app_settings. SMTP (variables
+SMTP_*) sigue sirviendo en local o en un plan de pago.
 """
 
 from __future__ import annotations
 
 import logging
+import os
+import re
+import secrets
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..models import AppSetting
 
 logger = logging.getLogger("kaizo.mail_config")
 
-# Claves en app_settings (con prefijo para no chocar con otros ajustes futuros).
 _PREFIX = "mail."
-FIELDS = ("smtp_host", "smtp_port", "smtp_user", "smtp_password", "mail_from", "mail_from_name")
+# Solo se aceptan direcciones de Google: el servidor nunca llama a otra URL desde este ajuste.
+SCRIPT_URL_RE = re.compile(r"https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec")
 
-_cache: dict[str, str] | None = None
+SCRIPT_CODE = """const CLAVE = '{token}';
+
+function doPost(e) {{
+  let r;
+  try {{
+    const d = JSON.parse(e.postData.contents);
+    if (d.token !== CLAVE) throw new Error('clave incorrecta');
+    MailApp.sendEmail({{to: d.to, subject: d.subject, body: d.text, htmlBody: d.html || undefined, name: d.name}});
+    r = {{ok: true}};
+  }} catch (err) {{
+    r = {{ok: false, error: String(err.message || err)}};
+  }}
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}}
+"""
 
 
-def _load_db() -> dict[str, str]:
-    """Lee los ajustes de correo guardados en la base. Nunca lanza: si falla, devuelve vacío."""
+def _load() -> dict[str, str]:
+    """Los ajustes guardados en la base. Nunca lanza: si falla, devuelve vacío."""
     from ..db import SessionLocal
-    from ..models import AppSetting
 
-    out: dict[str, str] = {}
     try:
         with SessionLocal() as db:
-            keys = [_PREFIX + f for f in FIELDS]
-            for row in db.query(AppSetting).filter(AppSetting.key.in_(keys)).all():
-                out[row.key[len(_PREFIX):]] = row.value or ""
-    except Exception:  # la tabla puede no existir aún, o la base no estar lista
-        logger.debug("mail_config: no se pudo leer la configuración de la base", exc_info=True)
-    return out
+            rows = db.scalars(select(AppSetting).where(AppSetting.key.startswith(_PREFIX))).all()
+            return {row.key.removeprefix(_PREFIX): row.value or "" for row in rows}
+    except Exception:
+        logger.warning("Correo: no se pudo leer la configuración guardada", exc_info=True)
+        return {}
 
 
-def get() -> dict[str, object]:
-    """La configuración de correo vigente. El entorno manda; si no hay, se usa lo guardado en la base."""
-    global _cache
-    if _cache is not None:
-        src = _cache
-    elif settings.smtp_host and settings.smtp_user and settings.smtp_password:
-        src = {}  # entorno completo: no hace falta la base
+def _put(db: Session, field: str, value: str) -> None:
+    row = db.get(AppSetting, _PREFIX + field)
+    if row is None:
+        db.add(AppSetting(key=_PREFIX + field, value=value))
     else:
-        src = _load_db()
-        if src.get("smtp_password"):  # solo cacheamos una configuración completa (nunca el "sin configurar")
-            _cache = src
-    host = settings.smtp_host or src.get("smtp_host") or ""
-    user = settings.smtp_user or src.get("smtp_user") or ""
-    password = settings.smtp_password or src.get("smtp_password") or ""
-    mail_from = settings.mail_from or src.get("mail_from") or ""
-    from_name = settings.mail_from_name or src.get("mail_from_name") or "Keizo"
-    if settings.smtp_host:  # el entorno define el puerto
-        port = settings.smtp_port
-    else:
-        raw = src.get("smtp_port") or "465"
-        port = int(raw) if str(raw).isdigit() else 465
+        row.value = value
+
+
+def get() -> dict[str, str]:
+    """La configuración vigente (el script de Google y su remitente)."""
+    saved = _load()
     return {
-        "host": host,
-        "port": port,
-        "user": user,
-        "password": password,
-        "from": mail_from or user,
-        "from_name": from_name,
+        "script_url": saved.get("script_url", ""),
+        "script_token": saved.get("script_token", ""),
+        "from": saved.get("script_from", ""),
     }
+
+
+def smtp_ready() -> bool:
+    """SMTP configurado en el entorno. En Render solo cuenta si se declara un plan de pago (SMTP_ON_RENDER=1)."""
+    blocked = bool(os.getenv("RENDER")) and os.getenv("SMTP_ON_RENDER") != "1"
+    return settings.mail_enabled and not blocked
 
 
 def enabled() -> bool:
-    """True si hay servidor, usuario, contraseña y remitente: se puede enviar de verdad."""
+    """True si se puede enviar. El script solo se guarda después de una prueba que salió bien."""
+    if smtp_ready():
+        return True
     cfg = get()
-    return bool(cfg["host"] and cfg["user"] and cfg["password"] and cfg["from"])
+    return bool(cfg["script_url"] and cfg["script_token"])
 
 
-def source() -> str:
-    """De dónde sale la configuración: 'entorno', 'base' o 'ninguna' (para mostrar en /admin)."""
-    if settings.smtp_host and settings.smtp_user and settings.smtp_password:
-        return "entorno"
-    return "base" if enabled() else "ninguna"
+def script_code(db: Session) -> str:
+    """El código para pegar en Google, con una clave propia para que nadie más pueda enviar con él."""
+    token = get()["script_token"]
+    if not token:
+        token = secrets.token_urlsafe(32)
+        _put(db, "script_token", token)
+        db.commit()
+    return SCRIPT_CODE.format(token=token)
 
 
-def reload() -> None:
-    """Olvida la caché para volver a leer la base en el próximo envío."""
-    global _cache
-    _cache = None
-
-
-def save(db, host: str, port: int, user: str, password: str, mail_from: str, from_name: str) -> None:
-    """Guarda la configuración de correo en la base (la pega el dueño en /admin). Deja la contraseña anterior
-    si se envía vacía (para no borrarla al editar los demás campos)."""
-    from ..models import AppSetting
-
-    values = {
-        "smtp_host": host.strip(),
-        "smtp_port": str(port),
-        "smtp_user": user.strip(),
-        "mail_from": (mail_from or user).strip(),
-        "mail_from_name": (from_name or "Keizo").strip(),
-    }
-    if password.strip():  # solo se cambia si escribieron una nueva
-        values["smtp_password"] = password.strip()
-    for field, value in values.items():
-        key = _PREFIX + field
-        row = db.get(AppSetting, key)
-        if row is None:
-            db.add(AppSetting(key=key, value=value))
-        else:
-            row.value = value
+def save(db: Session, script_url: str, sender: str) -> None:
+    _put(db, "script_url", script_url)
+    _put(db, "script_from", sender)
     db.commit()
-    reload()
 
 
-def clear(db) -> None:
-    """Borra la configuración de correo guardada en la base."""
-    from ..models import AppSetting
-
-    for field in FIELDS:
-        row = db.get(AppSetting, _PREFIX + field)
-        if row is not None:
-            db.delete(row)
+def clear(db: Session) -> None:
+    """Desconecta el correo y borra también la clave (el script viejo deja de servir) y restos de SMTP."""
+    for row in db.scalars(select(AppSetting).where(AppSetting.key.startswith(_PREFIX))).all():
+        db.delete(row)
     db.commit()
-    reload()

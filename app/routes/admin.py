@@ -20,7 +20,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from ..config import settings
 from ..deps import DbSession
-from ..services import mail_config, mailer, wa_link, whatsapp
+from ..services import email_templates, mail_config, mailer, wa_link
+from ..services.accounts import normalize_email
 from ..services.metrics import dashboard
 from ..web import STAFF_COOKIE, client_ip, limiter, render
 
@@ -103,27 +104,27 @@ def _set_session(response: Response) -> None:
     )
 
 
-def _whatsapp_state() -> dict[str, object]:
-    """El WhatsApp desde el que Keizo envía los códigos y los avisos (para el panel del dueño). Lo normal es la
-    API oficial de Meta (sin QR, desde «Conecta Keizo con WhatsApp»); vincular un número con QR es opcional."""
-    return {**wa_link.status(), "provider": whatsapp.provider(), "number": whatsapp.pretty(wa_link.number())}
-
-
-def _mail_state(notice: str = "", error: str = "") -> dict[str, object]:
-    """El correo (SMTP) desde el que Keizo envía los avisos a los clientes (para el panel del dueño)."""
+def _mail_state(db: DbSession, notice: str = "", error: str = "", url: str = "", sender: str = "") -> dict[str, object]:
+    """El correo desde el que Keizo envía los avisos a los clientes (para el panel del dueño)."""
     cfg = mail_config.get()
+    connected = bool(cfg["script_url"])
     return {
         "enabled": mail_config.enabled(),
-        "source": mail_config.source(),  # entorno / base / ninguna
-        "from_env": mail_config.source() == "entorno",
-        "host": cfg["host"] or "smtp.gmail.com",
-        "port": cfg["port"] or 465,
-        "user": cfg["user"],
-        "from_name": cfg["from_name"] or "Keizo",
-        "has_password": bool(cfg["password"]),
+        "connected": connected,
+        "from": sender or cfg["from"],
+        "url": url,
+        "code": "" if connected else mail_config.script_code(db),
         "notice": notice,
         "error": error,
     }
+
+
+def _admin_page(request: Request, db: DbSession, mail: dict[str, object]) -> HTMLResponse:
+    response = render(request, "admin.html", d=dashboard(db), mail=mail)
+    # Marca este navegador como del equipo: sus visitas no cuentan en las métricas.
+    response.set_cookie(STAFF_COOKIE, "1", max_age=365 * 24 * 3600, httponly=True, samesite="lax", secure=settings.secure_cookies)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.get("/admin", response_class=HTMLResponse)
@@ -134,12 +135,7 @@ def admin(request: Request, db: DbSession, credentials: Credentials) -> HTMLResp
         if credentials is not None and not limiter.allow(f"admin:{client_ip(request)}", 10, 600):
             return _login_page(request, 429, "Demasiados intentos. Espera unos minutos.")
         return _login_page(request, 401, "Usuario o contraseña incorrectos." if credentials is not None else "")
-    mail = _mail_state(request.query_params.get("correo", ""), request.query_params.get("correo_error", ""))
-    response = render(request, "admin.html", d=dashboard(db), w=_whatsapp_state(), mail=mail)
-    # Marca este navegador como del equipo: sus visitas no cuentan en las métricas.
-    response.set_cookie(STAFF_COOKIE, "1", max_age=365 * 24 * 3600, httponly=True, samesite="lax", secure=settings.secure_cookies)
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    return _admin_page(request, db, _mail_state(db, notice=request.query_params.get("correo", "")))
 
 
 @router.post("/admin", response_model=None)
@@ -225,48 +221,51 @@ def whatsapp_qr(request: Request, credentials: Credentials) -> Response:
     return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
-# ------------------------------------------- Correo (SMTP) desde el que Keizo avisa a los clientes
+# ------------------------------------------- Correo desde el que Keizo avisa a los clientes
+def _test_email() -> tuple[str, str, str]:
+    text = "Los correos de Keizo funcionan. Desde aquí saldrán los códigos y los avisos de seguridad a tus clientes."
+    inner = email_templates.paragraphs(text)
+    green = email_templates.GREEN
+    html = email_templates.shell("Correo conectado", "Los correos de Keizo funcionan", inner, green, badge="Todo bien")
+    return "Correo de Keizo conectado", text, html
+
+
 @router.post("/admin/correo", response_model=None)
 def admin_mail_save(
-    request: Request,
-    db: DbSession,
-    credentials: Credentials,
-    host: TextForm = "",
-    port: TextForm = "465",
-    user: TextForm = "",
-    password: TextForm = "",
-    from_name: TextForm = "Keizo",
+    request: Request, db: DbSession, credentials: Credentials, sender: TextForm = "", script_url: TextForm = ""
 ) -> Response:
+    """Conecta el script de Google. Solo se guarda si un correo de prueba sale de verdad."""
     if not _authorized(request, credentials):
         return RedirectResponse("/admin", status_code=303)
-    p = int(port) if port.strip().isdigit() else 465
-    mail_config.save(db, host=host, port=p, user=user, password=password, mail_from=user, from_name=from_name)
-    return RedirectResponse("/admin?correo=guardado#correo", status_code=303)
+    url = script_url.strip()
+    try:
+        to = normalize_email(sender)
+    except Exception:
+        return _admin_page(request, db, _mail_state(db, error="Escribe un correo válido.", url=url, sender=sender))
+    if not mail_config.SCRIPT_URL_RE.fullmatch(url):
+        error = "Ese enlace no es el de la aplicación web. Empieza con https://script.google.com/macros/s/ y termina en /exec."
+        return _admin_page(request, db, _mail_state(db, error=error, url=url, sender=to))
+    mail_config.script_code(db)  # asegura que exista la clave
+    sent, detail = mailer.send_script(url, mail_config.get()["script_token"], to, *_test_email())
+    if not sent:
+        return _admin_page(request, db, _mail_state(db, error=f"No se pudo enviar la prueba: {detail}.", url=url, sender=to))
+    mail_config.save(db, url, to)
+    return RedirectResponse("/admin?correo=conectado#correo", status_code=303)
 
 
 @router.post("/admin/correo/prueba", response_model=None)
-def admin_mail_test(request: Request, credentials: Credentials) -> Response:
-    """Envía un correo de prueba a la propia dirección configurada, para confirmar que llega de verdad."""
+def admin_mail_test(request: Request, db: DbSession, credentials: Credentials) -> Response:
+    """Envía una prueba al propio correo de Keizo."""
     if not _authorized(request, credentials):
         return RedirectResponse("/admin", status_code=303)
-    cfg = mail_config.get()
-    to = str(cfg["from"] or cfg["user"])
-    if not mailer.available() or not to:
-        return RedirectResponse("/admin?correo_error=sin_config#correo", status_code=303)
-    from ..services import email_templates
-
-    inner = email_templates.paragraphs(
-        "Esta es una prueba de Keizo. Si ves este correo con el diseño gris titanio y el logo, el envío de "
-        "avisos a tus clientes está funcionando correctamente."
-    )
-    html = email_templates.shell("Prueba de correo de Keizo", "El correo de Keizo funciona", inner, email_templates.GREEN, badge="Todo bien")
-    sent, _ = mailer.send(to, "Prueba de correo de Keizo ✓", "Prueba de correo de Keizo. El envío funciona.", html=html)
-    return RedirectResponse(f"/admin?correo={'prueba_ok' if sent else 'prueba_falla'}#correo", status_code=303)
+    sent, detail = mailer.send(mail_config.get()["from"], *_test_email())
+    if not sent:
+        return _admin_page(request, db, _mail_state(db, error=f"No se pudo enviar la prueba: {detail}."))
+    return RedirectResponse("/admin?correo=prueba#correo", status_code=303)
 
 
 @router.post("/admin/correo/quitar", response_model=None)
 def admin_mail_clear(request: Request, db: DbSession, credentials: Credentials) -> Response:
-    if not _authorized(request, credentials):
-        return RedirectResponse("/admin", status_code=303)
-    mail_config.clear(db)
-    return RedirectResponse("/admin?correo=quitado#correo", status_code=303)
+    if _authorized(request, credentials):
+        mail_config.clear(db)
+    return RedirectResponse("/admin#correo", status_code=303)

@@ -1284,6 +1284,7 @@ tbody tr { border-top: 1px solid var(--border); }
 .mail-note.is-ok { background: rgba(46, 204, 113, 0.12); color: #7ee2a8; }
 .mail-note.is-info { background: rgba(56, 160, 255, 0.10); color: var(--sky-soft); }
 .mail-note.is-error { background: rgba(255, 90, 80, 0.12); color: #ff8a82; }
+.mail-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .mail-change { margin: 0; }
 .mail-change > summary { cursor: pointer; display: inline-block; color: var(--sky-soft); list-style: none; }
 .mail-change > summary::-webkit-details-marker { display: none; }
