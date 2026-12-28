@@ -20,6 +20,7 @@ from .db import SessionLocal, init_db, utcnow
 from .deps import LoginRequiredError
 from .middleware import security_middleware
 from .routes import account, admin, agent_api, billing, dashboard, public, whatsapp
+from .routes import email_alerts as email_routes
 from .services import monitor, paypal, plans, wa_link
 from .services import whatsapp as whatsapp_alerts
 from .web import BASE_DIR, render
@@ -152,7 +153,7 @@ def create_app() -> FastAPI:
     )
     app.middleware("http")(security_middleware)
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-    for module in (public, account, dashboard, billing, agent_api, admin, whatsapp):
+    for module in (public, account, dashboard, billing, agent_api, admin, whatsapp, email_routes):
         app.include_router(module.router)
     app.add_exception_handler(LoginRequiredError, _login_required)
     app.add_exception_handler(StarletteHTTPException, _http_error)

@@ -684,8 +684,12 @@ def _response_text(fight: dict[str, Any]) -> str:
 def alert_attacks(db: Session, site: Site, now: datetime | None = None) -> WhatsAppMessage | None:
     """Avisa del combate que acaba de empezar en la web (uno a la vez, nunca dos veces el mismo)."""
     now = now or utcnow()
+    from . import email_alerts  # import tardío: evita cualquier ciclo de importación
+
     user = db.get(User, site.user_id)
-    if user is None or not _can_alert(db, user, now):
+    wa_on = _can_alert(db, user, now)
+    email_on = email_alerts.active(user)
+    if user is None or not (wa_on or email_on):
         return None
     with _send_lock:  # dos reportes del agente al mismo tiempo no deben mandar dos avisos
         fights = [f for f in live.engagements(db, site, now) if f["active"]]
@@ -700,13 +704,16 @@ def alert_attacks(db: Session, site: Site, now: datetime | None = None) -> Whats
             return None  # ya avisamos hace poco de esta web: no se llena el teléfono de mensajes
         fight = fights[0]
         params = [site.domain, f"{fight['label']} ({fight['severity_label']})", fight["ip"], _response_text(fight), _link(site)]
-        result = _send(user.whatsapp_number or "", settings.whatsapp_template_attack, params, render("attack", params))
+        body = render("attack", params)
+        result = _send(user.whatsapp_number or "", settings.whatsapp_template_attack, params, body) if wa_on else ("test", None, None)
+        if email_on:
+            email_alerts.send_alert(user, f"Ataque en curso en {site.domain}", body)
         message = _record(
             db,
             user,
             "attack",
             user.whatsapp_number or "",
-            render("attack", params),
+            body,
             result,
             site_id=site.id,
             client_ip=fight["ip"],
@@ -791,8 +798,12 @@ def alert_status(
     """Avisa cuando la vigilancia 24/7 confirma que la web se cayó, y cuando vuelve (solo si se avisó la caída).
     kind: "down" (detail = qué falló) o "up" (detail = cuánto duró)."""
     now = now or utcnow()
+    from . import email_alerts  # import tardío: evita cualquier ciclo de importación
+
     user = db.get(User, site.user_id)
-    if user is None or not _can_alert(db, user, now):
+    wa_on = _can_alert(db, user, now)
+    email_on = email_alerts.active(user)
+    if user is None or not (wa_on or email_on):
         return None
 
     def last(of: str) -> datetime | None:
@@ -814,7 +825,10 @@ def alert_status(
     if link:
         text += f"\n\nMírala en vivo: {link}"
     template = "kaizo_web_caida" if kind == "down" else "kaizo_web_en_linea"
-    result = _send(user.whatsapp_number or "", template, [site.domain, detail, link], text)
+    result = _send(user.whatsapp_number or "", template, [site.domain, detail, link], text) if wa_on else ("test", None, None)
+    if email_on:
+        subject = f"Tu web {site.domain} está caída" if kind == "down" else f"Tu web {site.domain} volvió a estar en línea"
+        email_alerts.send_alert(user, subject, text)
     message = _record(db, user, kind, user.whatsapp_number or "", text, result, site_id=site.id, created_at=now)
     db.commit()
     return message

@@ -1262,6 +1262,29 @@ tbody tr { border-top: 1px solid var(--border); }
   background: var(--surface-2, rgba(255, 255, 255, 0.04)); color: var(--text); font: 600 15px var(--font); font-variant-numeric: tabular-nums; }
 .wa-link-codeform input:focus { outline: none; border-color: var(--sky-soft); }
 
+/* Tarjeta de avisos por correo (panel del sitio) */
+.mail-card { display: grid; gap: 16px; }
+.mail-head { display: flex; align-items: center; gap: 14px; }
+.mail-head .card-title { margin-bottom: 2px; }
+.mail-head .pill { margin-left: auto; flex: none; }
+.mail-app { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px;
+  background: rgba(56, 160, 255, 0.12); color: var(--sky-soft); }
+.mail-text { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.mail-text strong { color: var(--text); }
+.mail-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.mail-row .mail-text { flex: 1 1 320px; }
+.mail-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.mail-form { display: grid; gap: 8px; }
+.mail-form-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.mail-form-row input { flex: 1 1 240px; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04)); color: var(--text); font: 600 15px var(--font); }
+.mail-form-row input:focus { outline: none; border-color: var(--sky-soft); }
+.mail-inline { margin: 0; }
+.mail-note { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.mail-note.is-ok { background: rgba(46, 204, 113, 0.12); color: #7ee2a8; }
+.mail-note.is-info { background: rgba(56, 160, 255, 0.10); color: var(--sky-soft); }
+.mail-note.is-error { background: rgba(255, 90, 80, 0.12); color: #ff8a82; }
+
 @media (max-width: 900px) {
   .wa { grid-template-columns: minmax(0, 1fr); }
   .wa-preview { max-width: 440px; }

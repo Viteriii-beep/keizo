@@ -50,6 +50,16 @@ class User(Base):
     # Confirmado en modo prueba (sin WhatsApp Business): al activar el envío real se confirma otra vez.
     whatsapp_test_only: Mapped[bool | None] = mapped_column(Boolean)
 
+    # Alertas por correo (ver app/services/email_alerts.py). Un correo solo cuenta cuando se confirmó con el
+    # código que llega a ese buzón: así nadie puede recibir (ni causar) avisos en un correo ajeno.
+    email_alert: Mapped[str | None] = mapped_column(String(254))  # correo confirmado que recibe los avisos
+    email_alert_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    email_alert_paused: Mapped[bool | None] = mapped_column(Boolean)
+    email_alert_pending: Mapped[str | None] = mapped_column(String(254))  # correo esperando su código
+    email_alert_code_hash: Mapped[str | None] = mapped_column(String(64))
+    email_alert_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    email_alert_code_attempts: Mapped[int | None] = mapped_column(Integer)
+
 
 class UserSession(Base):
     __tablename__ = "user_sessions"

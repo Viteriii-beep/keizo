@@ -14,7 +14,7 @@ from ..db import utcnow
 from ..deps import DbSession, RequiredUser
 from ..models import Site, User
 from ..scanner.platform import platform_for
-from ..services import analytics, live, monitor, sites, whatsapp
+from ..services import analytics, email_alerts, live, monitor, sites, whatsapp
 from ..services.plans import plan_for, take_trial_notice
 from ..services.protection import attacks_csv, blocked_count, site_dashboard
 from ..services.verification import DNS_LABEL, NOT_FOUND_MESSAGE, WELL_KNOWN_PATH, meta_tag, record_value, short_code
@@ -122,7 +122,15 @@ def _activating(request: Request, wa: str, n: str) -> str:
 
 @router.get("/sitios/{site_id}", response_class=HTMLResponse)
 def site_page(
-    request: Request, db: DbSession, user: RequiredUser, site_id: int, wa: str = "", wa_error: str = "", n: str = ""
+    request: Request,
+    db: DbSession,
+    user: RequiredUser,
+    site_id: int,
+    wa: str = "",
+    wa_error: str = "",
+    n: str = "",
+    correo: str = "",
+    correo_error: str = "",
 ) -> HTMLResponse:
     """El panel de la web funciona desde que se conecta con el link (vigilancia 24/7 y Centro en vivo).
     Confirmar que es suya es un paso aparte que activa el sello, el agente y el análisis profundo."""
@@ -142,6 +150,7 @@ def site_page(
         live=live.snapshot(db, site, now, plan.history_days),
         trial_notice=take_trial_notice(db, user),
         wa=whatsapp.panel_state(db, user, site, wa, wa_error, activate=_activating(request, wa, n)),
+        correo=email_alerts.card_data(user, correo, correo_error),
     )
 
 

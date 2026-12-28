@@ -97,11 +97,24 @@ class Settings:
     sms_gateway_user: str | None
     sms_gateway_password: str | None
     sms_gateway_url: str | None
+    # Alertas por correo (services/mailer.py + services/email_alerts.py). Con Gmail: SMTP_HOST=smtp.gmail.com,
+    # SMTP_PORT=465, SMTP_USER=tu correo, SMTP_PASS=la contraseña de aplicación de 16 letras, MAIL_FROM=tu correo.
+    smtp_host: str | None
+    smtp_port: int
+    smtp_user: str | None
+    smtp_password: str | None
+    mail_from: str | None
+    mail_from_name: str
 
     @property
     def whatsapp_live(self) -> bool:
         """True si los mensajes de WhatsApp se envían de verdad (no en modo prueba)."""
         return bool(self.whatsapp_token and self.whatsapp_phone_number_id)
+
+    @property
+    def mail_enabled(self) -> bool:
+        """True si Keizo puede enviar correos de verdad (hay servidor SMTP y remitente configurados)."""
+        return bool(self.smtp_host and self.smtp_user and self.smtp_password and (self.mail_from or self.smtp_user))
 
     @property
     def payment_provider(self) -> str | None:
@@ -155,6 +168,12 @@ class Settings:
             sms_gateway_user=os.getenv("SMS_GATEWAY_USER") or None,
             sms_gateway_password=os.getenv("SMS_GATEWAY_PASSWORD") or None,
             sms_gateway_url=os.getenv("SMS_GATEWAY_URL") or None,
+            smtp_host=os.getenv("SMTP_HOST") or None,
+            smtp_port=int(os.getenv("SMTP_PORT", "465")),
+            smtp_user=os.getenv("SMTP_USER") or None,
+            smtp_password=os.getenv("SMTP_PASSWORD") or os.getenv("SMTP_PASS") or None,
+            mail_from=os.getenv("MAIL_FROM") or None,
+            mail_from_name=os.getenv("MAIL_FROM_NAME", "Keizo"),
         )
 
 
