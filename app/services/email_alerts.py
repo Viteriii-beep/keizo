@@ -166,10 +166,14 @@ def confirm(db: Session, user: User, code: str, now: datetime | None = None) -> 
     user.email_alert_code_expires_at = None
     user.email_alert_code_attempts = 0
     db.commit()
+
+
+def send_welcome(email: str) -> None:
+    """Correo de bienvenida. Va aparte de confirm() para que el cliente no espere a que salga."""
     welcome = WELCOME_BODY.format(app=APP_NAME)
     inner = email_templates.paragraphs(welcome)
     html_body = email_templates.shell("Tus avisos llegarán aquí", "Tus avisos de Keizo llegarán a este correo", inner, email_templates.GREEN, badge="Conectado")
-    mailer.send(user.email_alert, WELCOME_SUBJECT, welcome, html=html_body)
+    mailer.send(email, WELCOME_SUBJECT, welcome, html=html_body)
 
 
 def cancel(db: Session, user: User) -> None:
@@ -263,6 +267,9 @@ def card_data(user: User, notice: str = "", error: str = "", now: datetime | Non
     return {
         "state": state,
         "enabled": mailer.available(),
+        # Ya conectado, la tarjeta no estorba: solo sale tras una acción o desde el enlace «Cambiar o pausar».
+        "visible": state != "on" or bool(error) or notice == "ajustes" or notice in NOTICES,
+        "celebrate": state == "on" and notice == "conectado" and not error,
         "email": mask(effective_email(user)),
         "custom": is_custom(user),
         "pending": mask(user.email_alert_pending),

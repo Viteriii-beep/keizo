@@ -225,6 +225,19 @@
     setTimeout(function () { if (waDone.parentNode) waDone.parentNode.removeChild(waDone); }, 4500);
   }
 
+  // 4i) Correo recién verificado: el «¡Listo!» se ve unos segundos y la tarjeta se cierra sola.
+  var mailDone = document.querySelector("[data-mail-done]");
+  if (mailDone) {
+    if (window.history && history.replaceState) history.replaceState(null, "", location.pathname);
+    setTimeout(function () {
+      mailDone.style.height = mailDone.offsetHeight + "px";
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { mailDone.classList.add("is-closing"); });
+      });
+    }, 2500);
+    setTimeout(function () { mailDone.remove(); }, 3100);
+  }
+
   // 5) Botones de copiar.
   document.querySelectorAll("[data-copy]").forEach(function (button) {
     button.addEventListener("click", function () {

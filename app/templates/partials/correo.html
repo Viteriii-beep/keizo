@@ -1,7 +1,12 @@
 {# Tarjeta: avisos por correo. El cliente verifica su correo con un PIN y recibe los avisos en tiempo real.
    Solo aparece cuando el "cartero" (SMTP) está configurado. Variables: site, correo. #}
 {% from "partials/ui.html" import icon %}
-{% if correo.enabled %}
+{% if correo.enabled and correo.celebrate %}
+{# Recién conectado: el mensaje se ve unos segundos y la tarjeta se cierra sola (app.js). #}
+<section class="glass card mail-card mt-4" id="correo" data-mail-done role="status">
+  <p class="mail-note is-ok">{{ correo.notice }}</p>
+</section>
+{% elif correo.enabled and correo.visible %}
 <section class="glass card mail-card mt-4 fade-up" id="correo" aria-labelledby="mail-title">
   <div class="mail-head">
     <span class="mail-app" aria-hidden="true">{{ icon("mail", 22, 2) }}</span>

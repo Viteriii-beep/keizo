@@ -88,7 +88,15 @@ def test_client_verifies_with_pin_and_gets_alerts(verified_site, user_client, go
     wrong = "000000" if code != "000000" else "111111"
     assert "no es correcto" in user_client.post("/panel/correo/confirmar", data={"site": site_id, "code": wrong}).text
     done = user_client.post("/panel/correo/confirmar", data={"site": site_id, "code": code})
-    assert "Pausar avisos" in done.text and "tu correo de registro" in done.text
+    assert "data-mail-done" in done.text and "Tus avisos llegarán a este correo" in done.text
+    assert google["sent"][-1]["subject"] == email_alerts.WELCOME_SUBJECT
+    later = user_client.get(page).text  # al volver a entrar, la tarjeta ya no está
+    assert 'id="correo"' not in later and "Cambiar o pausar" in later
+    settings_page = user_client.get(page + "?correo=ajustes").text
+    assert "Pausar avisos" in settings_page and "tu correo de registro" in settings_page
+    paused = user_client.post("/panel/correo/pausar", data={"site": site_id, "paused": "1"}).text
+    assert "Reanudar avisos" in paused and "Reanudar avisos" in user_client.get(page).text
+    user_client.post("/panel/correo/pausar", data={"site": site_id, "paused": "0"})
 
     with SessionLocal() as db:
         user = db.query(User).filter(User.email == email).one()

@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import RedirectResponse
 
 from ..deps import DbSession, RequiredUser
@@ -58,11 +58,13 @@ def verify(request: Request, db: DbSession, user: RequiredUser, site: SiteForm) 
 
 
 @router.post("/confirmar")
-def confirm(db: DbSession, user: RequiredUser, site: SiteForm, code: TextForm = "") -> RedirectResponse:
+def confirm(db: DbSession, user: RequiredUser, tasks: BackgroundTasks, site: SiteForm, code: TextForm = "") -> RedirectResponse:
     try:
         email_alerts.confirm(db, user, code)
     except email_alerts.EmailAlertError as exc:
         return _back(db, user, site, correo_error=str(exc))
+    if user.email_alert:
+        tasks.add_task(email_alerts.send_welcome, user.email_alert)  # sale después de responder
     return _back(db, user, site, correo="conectado")
 
 

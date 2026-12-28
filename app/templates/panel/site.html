@@ -220,4 +220,7 @@
   <a class="btn" href="/panel/sitios/{{ site.id }}/confirmar">Confirmar ahora</a>
 </section>
 {% endif %}
+{% if correo.enabled and correo.state == "on" and (correo.celebrate or not correo.visible) %}
+<p class="footnote mail-foot">Avisos por correo activos · <a href="/panel/sitios/{{ site.id }}?correo=ajustes#correo">Cambiar o pausar</a></p>
+{% endif %}
 {% endblock %}
