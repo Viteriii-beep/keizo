@@ -6,12 +6,10 @@
 {% set d = dashboard %}
 {% set hosted = platform and platform.hosted and not site.agent_last_seen_at %}
 {% set down = watch and watch.status == "down" and not watch.confirming %}
-<a class="back" href="/panel">{{ icon("chevron", 16) }} Mis sitios</a>
-{% include "partials/plan_banner.html" %}
-{% include "partials/correo.html" %}
-<div class="page-head site-head fade-up">
+<div class="glass site-bar fade-up">
+  <a class="back" href="/panel">{{ icon("chevron", 16) }} Mis sitios</a>
   <h1>{{ site.domain }}</h1>
-  <div class="site-head-side">
+  <div class="site-bar-side">
     <div>
       {% if d.online %}<span class="status status-online"><span class="status-dot live"></span>Protegiendo ahora{% if site.agent_mode == "monitor" %} · modo monitor{% endif %}</span>
       {% elif down %}<span class="status status-down"><span class="status-dot live"></span>Web caída · {{ watch.down_since|hace }}</span>
@@ -25,6 +23,8 @@
   {% else %}<a class="btn btn-glass btn-sm" href="#conectar">{{ icon("code", 16) }} Conectar el agente</a>{% endif %}
   </div>
 </div>
+{% include "partials/plan_banner.html" %}
+{% include "partials/correo.html" %}
 
 {% include "partials/live.html" %}
 
