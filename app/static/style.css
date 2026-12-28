@@ -631,6 +631,11 @@ details.row-details[open] > summary .chevron { transform: rotate(90deg); }
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 15px; margin-bottom: 16px; }
 .back:hover { color: var(--text); }
 .back .icon { transform: rotate(180deg); }
+/* Cabecera del sitio: el dominio a la izquierda y su estado a la derecha, en la misma línea. */
+.page:has(.site-head) { padding-top: clamp(20px, 3vw, 36px); }
+.site-head { align-items: center; gap: 14px 24px; margin-bottom: 24px; }
+.site-head h1 { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.site-head-side { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .kpi { padding: 22px 24px; overflow: hidden; }

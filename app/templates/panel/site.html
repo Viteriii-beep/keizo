@@ -9,10 +9,10 @@
 <a class="back" href="/panel">{{ icon("chevron", 16) }} Mis sitios</a>
 {% include "partials/plan_banner.html" %}
 {% include "partials/correo.html" %}
-<div class="page-head fade-up">
-  <div>
-    <h1>{{ site.domain }}</h1>
-    <div class="mt-2">
+<div class="page-head site-head fade-up">
+  <h1>{{ site.domain }}</h1>
+  <div class="site-head-side">
+    <div>
       {% if d.online %}<span class="status status-online"><span class="status-dot live"></span>Protegiendo ahora{% if site.agent_mode == "monitor" %} · modo monitor{% endif %}</span>
       {% elif down %}<span class="status status-down"><span class="status-dot live"></span>Web caída · {{ watch.down_since|hace }}</span>
       {% elif site.agent_last_seen_at %}<span class="status status-offline"><span class="status-dot"></span>Agente desconectado · última señal {{ site.agent_last_seen_at.strftime("%d/%m %H:%M") }} UTC</span>
@@ -20,10 +20,10 @@
       {% elif not site.verified_at %}<span class="status status-waiting"><span class="status-dot live"></span>Revisando tu web</span>
       {% else %}<span class="status status-waiting"><span class="status-dot live"></span>Esperando al agente</span>{% endif %}
     </div>
-  </div>
   {% if not site.verified_at %}
   {% elif hosted %}<a class="btn btn-glass btn-sm" href="#conectar">{{ icon("seal", 16) }} Sello de confianza</a>
   {% else %}<a class="btn btn-glass btn-sm" href="#conectar">{{ icon("code", 16) }} Conectar el agente</a>{% endif %}
+  </div>
 </div>
 
 {% include "partials/live.html" %}
