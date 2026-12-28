@@ -6,7 +6,7 @@
   {% if google_code %}<meta name="google-site-verification" content="{{ google_code }}">
   {% endif %}<meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#050507">
-  <title>{% block title %}{{ app_name }} · Tu web, protegida{% endblock %}</title>
+  <title>{% block title %}{{ app_name }}: seguridad web, análisis gratis y protección 24/7{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ app_name }} analiza gratis la seguridad de tu web y la protege en tiempo real contra ataques, robots y fuerza bruta.{% endblock %}">
   <meta property="og:title" content="{{ app_name }} · Tu web, protegida">
   <meta property="og:description" content="Análisis de seguridad gratis y protección en tiempo real para tu web.">
@@ -14,6 +14,7 @@
   <meta property="og:site_name" content="{{ app_name }}">
   <meta property="og:locale" content="es_ES">
   <meta property="og:url" content="{{ public_url }}{{ request.url.path if request else '' }}">
+  <meta property="og:image" content="{{ public_url }}/static/brand/kaizo-logo-512.png">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="{{ app_name }} · Tu web, protegida">
   <meta name="twitter:description" content="Análisis de seguridad gratis y protección en tiempo real para tu web.">
@@ -21,16 +22,19 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "{{ app_name }}",
-    "applicationCategory": "SecurityApplication",
-    "operatingSystem": "Web",
-    "url": "{{ public_url }}/",
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "description": "Análisis de seguridad gratis y protección en tiempo real para tu web contra ataques, robots y fuerza bruta."
+    "@graph": [
+      { "@type": "WebSite", "@id": "{{ public_url }}/#web", "name": "{{ app_name }}", "alternateName": "{{ app_name }} seguridad web", "url": "{{ public_url }}/", "inLanguage": "es", "publisher": { "@id": "{{ public_url }}/#marca" } },
+      { "@type": "Organization", "@id": "{{ public_url }}/#marca", "name": "{{ app_name }}", "url": "{{ public_url }}/", "logo": "{{ public_url }}/static/brand/kaizo-logo-512.png" },
+      { "@type": "SoftwareApplication", "name": "{{ app_name }}", "applicationCategory": "SecurityApplication", "operatingSystem": "Web", "url": "{{ public_url }}/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }, "publisher": { "@id": "{{ public_url }}/#marca" },
+        "description": "Análisis de seguridad gratis y protección en tiempo real para tu web contra ataques, robots y fuerza bruta." }
+    ]
   }
   </script>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/brand/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/static/brand/icon-192.png">
   <link rel="preload" href="/static/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css?v={{ version }}">
   <script src="/static/app.js?v={{ version }}" defer></script>
@@ -102,6 +106,7 @@
           <li><a href="/#proteccion">Agente de protección</a></li>
           <li><a href="/#como-funciona">Cómo funciona</a></li>
           <li><a href="/precios">Precios</a></li>
+          <li><a href="/que-es-keizo">Qué es {{ app_name }}</a></li>
         </ul>
       </div>
       <div>

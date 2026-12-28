@@ -8,7 +8,7 @@ from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
@@ -30,7 +30,7 @@ from ..services.verification import (
     short_code,
     verify_any,
 )
-from ..web import client_ip, is_internal, limiter, render, visitor_id
+from ..web import BASE_DIR, client_ip, is_internal, limiter, render, visitor_id
 
 router = APIRouter()
 BADGE_WATCH_WINDOW = timedelta(minutes=30)  # el sello dice "Vigilado 24/7" solo si la última revisión es reciente
@@ -40,6 +40,18 @@ DomainForm = Annotated[str, Form()]
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, db: DbSession, user: CurrentUser) -> HTMLResponse:
     return render(request, "index.html", user=user, google_code=owner.google_code(db))
+
+
+@router.get("/que-es-keizo", response_class=HTMLResponse)
+def about(request: Request, user: CurrentUser) -> HTMLResponse:
+    """Explica qué es Keizo en palabras simples, para las personas y para los buscadores."""
+    return render(request, "que_es.html", user=user)
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    cache = {"Cache-Control": "public, max-age=86400"}
+    return FileResponse(BASE_DIR / "static" / "favicon.ico", media_type="image/x-icon", headers=cache)
 
 
 @router.post("/scan", response_model=None)
@@ -272,7 +284,7 @@ def robots() -> Response:
 def sitemap() -> Response:
     """Mapa del sitio para Google: las páginas públicas que queremos que aparezcan."""
     base = settings.public_url.rstrip("/")
-    paths = ("/", "/precios", "/registro", "/entrar")
+    paths = ("/", "/que-es-keizo", "/precios", "/registro")
     urls = "".join(f"<url><loc>{base}{path}</loc></url>" for path in paths)
     body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
     return Response(body, media_type="application/xml")

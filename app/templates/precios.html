@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/ui.html" import icon, tile %}
-{% block title %}Precios · {{ app_name }}{% endblock %}
+{% block title %}Precios de {{ app_name }}: protege tu web gratis o con Pro{% endblock %}
+{% block description %}Protege tu web con {{ app_name }} desde 0 USD, sin tarjeta. Con Pro proteges hasta {{ pro.max_sites }} sitios por {{ pro_price }} USD al mes. Cancela cuando quieras.{% endblock %}
 {% block content %}
 <div class="section-head fade-up">
   <span class="kicker">Precios</span>

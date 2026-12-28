@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block title %}Qué es {{ app_name }}: seguridad para tu página web{% endblock %}
+{% block description %}{{ app_name }} es un servicio de seguridad web en español: analiza tu página gratis, la vigila las 24 horas, bloquea ataques y te avisa por correo.{% endblock %}
+{% block content %}
+<div class="section-head fade-up">
+  <span class="kicker">Qué es {{ app_name }}</span>
+  <h1 class="title">Seguridad para tu web, <span class="dim">explicada simple.</span></h1>
+  <p class="lead">{{ app_name }} es un servicio de seguridad web en español. Revisa tu página gratis, la vigila las 24 horas y te avisa por correo si algo pasa.</p>
+</div>
+
+<div class="grid-2">
+  <section class="glass card stack fade-up">
+    {{ tile("search", "blue", 20, "tile-lg") }}
+    <h2 class="card-title">Analiza tu web gratis</h2>
+    <p class="muted">Escribes tu dirección y en segundos recibes una nota de la A a la F, con cada problema explicado y cómo arreglarlo. No necesitas cuenta.</p>
+  </section>
+  <section class="glass card stack fade-up">
+    {{ tile("pulse", "green", 20, "tile-lg") }}
+    <h2 class="card-title">La vigila 24/7</h2>
+    <p class="muted">Pegas el link y {{ app_name }} visita tu web cada 5 minutos. Ves si responde, qué tan rápido y cuándo vence su certificado SSL.</p>
+  </section>
+  <section class="glass card stack fade-up">
+    {{ tile("shield-check", "gradient", 20, "tile-lg") }}
+    <h2 class="card-title">Bloquea ataques</h2>
+    <p class="muted">Si tienes acceso a tu servidor, instalas el agente y revisa cada visita: detiene inyección SQL, XSS, robots de ataque y fuerza bruta.</p>
+  </section>
+  <section class="glass card stack fade-up">
+    {{ tile("mail", "sky", 20, "tile-lg") }}
+    <h2 class="card-title">Te avisa por correo</h2>
+    <p class="muted">Recibes un informe si atacan tu web o si se cae, y otro cuando todo vuelve a la normalidad.</p>
+  </section>
+</div>
+
+<section class="section-tight narrow">
+  <div class="list-head"><h2>Preguntas frecuentes</h2></div>
+  <ul class="glass list">
+    {% for q, a in [
+      ("¿Para quién es " ~ app_name ~ "?", "Para negocios, tiendas y personas que tienen una página web y quieren cuidarla sin ser expertos en seguridad."),
+      ("¿Cuánto cuesta?", "El análisis y el plan Gratis no cuestan nada ni piden tarjeta. El plan Pro agrega más sitios, más historial y la exportación de ataques a Excel."),
+      ("¿Funciona con Shopify, Wix o WordPress?", "La vigilancia 24/7 funciona con cualquier web pública. En Shopify o Wix no hay nada que instalar, porque ellos administran el servidor. En WordPress, el agente se puede usar si tienes acceso a tu servidor."),
+      ("¿Hace que mi web sea imposible de atacar?", "No, y ningún servicio serio puede prometerlo. " ~ app_name ~ " detecta y bloquea los ataques conocidos, reduce el riesgo y te avisa rápido."),
+    ] %}
+    <li><details class="row-details"><summary class="row"><div class="row-body"><div class="row-title">{{ q }}</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></summary>
+      <div class="details-body"><p>{{ a }}</p></div></details></li>
+    {% endfor %}
+  </ul>
+  <a class="btn btn-block mt-4" href="/#analizar">{{ icon("search", 18, 2.2) }} Analizar mi web gratis</a>
+</section>
+{% endblock %}
