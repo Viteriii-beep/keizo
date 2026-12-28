@@ -247,7 +247,7 @@ async def page_view(request: Request) -> Response:
 
 @router.get("/health")
 def health() -> dict[str, object]:
-    return {"ok": True, "version": __version__}
+    return {"ok": True, "version": __version__, "mail": settings.mail_enabled}
 
 
 @router.get("/robots.txt", include_in_schema=False)
