@@ -242,10 +242,10 @@
   //     espera unos segundos por si se toca «Deshacer» (o se hace al salir de la página).
   var undoBox = document.querySelector("[data-undo]");
   if (undoBox) {
-    var HOLD_DELAY = 250, HOLD_MS = 1450, UNDO_MS = 6000;
+    var HOLD_DELAY = 220, HOLD_MS = 1150, UNDO_MS = 6000;
     var undoText = undoBox.querySelector("[data-undo-text]"), undoBtn = undoBox.querySelector("[data-undo-btn]");
     var siteCount = document.querySelector("[data-site-count]"), siteHint = document.querySelector("[data-site-hint]");
-    var pending = null, toastTimer = 0;
+    var pending = null, toastTimer = 0, grid = document.querySelector(".site-grid");
 
     // Las demás tarjetas se deslizan a su nuevo lugar en vez de saltar.
     var reflow = function (change) {
@@ -256,7 +256,7 @@
       cards.forEach(function (el, i) {
         var now = el.getBoundingClientRect(), dx = before[i].left - now.left, dy = before[i].top - now.top;
         if (!before[i].width || !now.width || (!dx && !dy) || !el.animate) return;
-        el.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+        el.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 560, easing: "cubic-bezier(.3,1.25,.4,1)" });
       });
     };
     var updateCount = function () {
@@ -265,7 +265,15 @@
       if (siteHint) siteHint.hidden = !left;
     };
     var restore = function (card) {
-      reflow(function () { card.hidden = false; card.classList.remove("is-gone"); });
+      reflow(function () {
+        if (card.leaving) { card.leaving.cancel(); card.leaving = null; }
+        card.hidden = false;
+        card.classList.remove("is-gone");
+      });
+      if (!reducedMotion && card.animate) {
+        card.animate([{ opacity: 0, transform: "scale(0.88)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0px)" }],
+          { duration: 520, easing: "cubic-bezier(.3,1.35,.4,1)" });
+      }
       updateCount();
     };
     var toast = function (text, canUndo, ms) {
@@ -294,11 +302,19 @@
       var item = { card: card, url: card.getAttribute("data-hold-delete"), name: card.getAttribute("data-name"), timer: 0 };
       pending = item;
       card.classList.add("is-gone");
+      // Se suelta hacia ti un instante y se disuelve.
+      if (!reducedMotion && card.animate) {
+        card.leaving = card.animate([
+          { transform: card.style.transform || "none", opacity: 1, filter: "blur(0px)" },
+          { transform: "perspective(900px) translateY(0px) scale(0.985) rotateX(0deg) rotateY(0deg)", opacity: 1, filter: "blur(0px)", offset: 0.32 },
+          { transform: "perspective(900px) translateY(6px) scale(0.84) rotateX(0deg) rotateY(0deg)", opacity: 0, filter: "blur(14px)" }
+        ], { duration: 460, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+      }
       setTimeout(function () {
         if (!card.classList.contains("is-gone")) return;  // se deshizo antes de terminar
         reflow(function () { card.hidden = true; });
         updateCount();
-      }, reducedMotion ? 0 : 400);
+      }, reducedMotion ? 0 : 440);
       toast(item.name + " eliminada", true, UNDO_MS);
       item.timer = setTimeout(commit, UNDO_MS);
     };
@@ -322,30 +338,89 @@
     }, true);
 
     document.querySelectorAll("[data-hold-delete]").forEach(function (card) {
-      var fill = document.createElement("span");
-      fill.className = "site-card-hold";
-      card.appendChild(fill);
-      var startTimer = 0, endTimer = 0, x = 0, y = 0, held = false, touch = false;
-      var stop = function () { clearTimeout(startTimer); clearTimeout(endTimer); card.classList.remove("is-holding"); };
+      ["site-card-press", "site-card-hold"].forEach(function (name) {
+        var layer = document.createElement("span");
+        layer.className = name;
+        card.appendChild(layer);
+      });
+      // Resortes: escala, inclinación hacia el dedo, altura y presión. Siguen la mano y rebotan al soltar.
+      var spring = function (x) { return { x: x, v: 0, to: x }; };
+      var scale = spring(1), tiltX = spring(0), tiltY = spring(0), lift = spring(0), press = spring(0);
+      var all = [scale, tiltX, tiltY, lift, press];
+      var x = 0, y = 0, held = false, touch = false, down = false, start = 0, last = 0, ring = 0, frame = 0;
+      var aim = function (event) {
+        var box = card.getBoundingClientRect();
+        var fx = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)), fy = Math.max(0, Math.min(1, (event.clientY - box.top) / box.height));
+        card.style.setProperty("--px", (fx * 100).toFixed(1) + "%");
+        card.style.setProperty("--py", (fy * 100).toFixed(1) + "%");
+        tiltY.to = (fx - 0.5) * 9;
+        tiltX.to = (0.5 - fy) * 9;
+      };
+      var settle = function () {
+        card.style.transform = card.style.transition = "";
+        ["--press", "--ring", "--hold"].forEach(function (name) { card.style.removeProperty(name); });
+        card.classList.remove("is-pressed");
+        frame = 0;
+      };
+      var step = function (now) {
+        var dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000)), progress = 0, moving = false;
+        last = now;
+        if (down) {
+          progress = Math.max(0, Math.min(1, (now - start - HOLD_DELAY) / (HOLD_MS - HOLD_DELAY)));
+          scale.to = 0.978 - 0.05 * progress;
+          press.to = 0.55 + 0.45 * progress;
+          if (progress > 0 && !held) { held = true; grid.classList.add("is-focusing"); }
+          ring = progress;
+        }
+        all.forEach(function (s) {
+          for (var i = 0; i < 2; i++) { s.v += ((s.to - s.x) * 380 - s.v * 25) * dt / 2; s.x += s.v * dt / 2; }
+          if (Math.abs(s.v) > 0.004 || Math.abs(s.to - s.x) > 0.0008) moving = true;
+        });
+        if (!reducedMotion) {
+          card.style.transform = "perspective(900px) translateY(" + lift.x.toFixed(2) + "px) scale(" + scale.x.toFixed(4) + ") rotateX(" + tiltX.x.toFixed(2) + "deg) rotateY(" + tiltY.x.toFixed(2) + "deg)";
+        }
+        card.style.setProperty("--press", Math.max(0, press.x).toFixed(3));
+        card.style.setProperty("--hold", ring.toFixed(4));
+        card.style.setProperty("--ring", down ? Math.min(1, progress * 6).toFixed(3) : Math.max(0, press.x).toFixed(3));
+        if (down && progress >= 1) {
+          down = false;
+          cancelAnimationFrame(frame);
+          grid.classList.remove("is-focusing");
+          if (touch && navigator.vibrate) navigator.vibrate(18);
+          removeCard(card);
+          all.forEach(function (s) { s.v = 0; });
+          scale.x = 1; tiltX.x = tiltY.x = lift.x = press.x = 0;
+          settle();
+          return;
+        }
+        if (down || moving) frame = requestAnimationFrame(step); else settle();
+      };
+      var stop = function () {
+        if (!down) return;
+        down = false;
+        held = performance.now() - start > HOLD_DELAY;  // fue una presión larga: el clic que sigue no abre la web
+        grid.classList.remove("is-focusing");
+        scale.to = 1; tiltX.to = tiltY.to = press.to = 0;
+        lift.to = !touch && card.matches(":hover") ? -4 : 0;
+      };
       card.addEventListener("pointerdown", function (event) {
-        if (event.button !== 0 || !event.isPrimary) return;
-        stop();
+        if (event.button !== 0 || !event.isPrimary || card.classList.contains("is-gone")) return;
         held = false;
         touch = event.pointerType !== "mouse";
         x = event.clientX; y = event.clientY;
-        startTimer = setTimeout(function () {
-          held = true;
-          card.classList.remove("fade-up");
-          card.classList.add("is-holding");
-        }, HOLD_DELAY);
-        endTimer = setTimeout(function () {
-          stop();
-          if (touch && navigator.vibrate) navigator.vibrate(18);
-          removeCard(card);
-        }, HOLD_MS);
+        if (!frame) lift.x = !touch && card.matches(":hover") ? -4 : 0;
+        aim(event);
+        lift.to = 0;
+        down = true;
+        card.classList.remove("fade-up");
+        card.classList.add("is-pressed");
+        card.style.transition = "none";
+        start = last = performance.now();
+        if (!frame) frame = requestAnimationFrame(step);
       });
       card.addEventListener("pointermove", function (event) {
-        if (Math.abs(event.clientX - x) > 10 || Math.abs(event.clientY - y) > 10) stop();
+        if (!down) return;
+        if (Math.abs(event.clientX - x) > 14 || Math.abs(event.clientY - y) > 14) stop(); else aim(event);
       });
       ["pointerup", "pointercancel", "pointerleave"].forEach(function (name) { card.addEventListener(name, stop); });
       // Soltar antes de tiempo cancela, y no abre la web.
