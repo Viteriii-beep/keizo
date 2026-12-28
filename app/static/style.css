@@ -635,9 +635,8 @@ details.row-details[open] > summary .chevron { transform: rotate(90deg); }
 .page:has(.site-bar) { padding-top: clamp(16px, 2vw, 24px); }
 .site-bar { display: flex; align-items: center; gap: 12px 20px; padding: 14px 16px 14px 22px; margin-bottom: 20px; border-radius: 20px; }
 .site-bar .back { flex: none; margin: 0; padding-right: 20px; border-right: 1px solid var(--border); line-height: 28px; }
-/* La dirección se lee como en la barra de un navegador: letra de código dentro de un campo hundido. */
-.site-url { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 12px; border-radius: 12px;
-  background: rgba(0, 0, 0, 0.38); border: 1px solid var(--border); font: 500 16px/1.35 var(--mono); letter-spacing: 0; }
+/* La dirección de la web: letra de la marca, fina y sin contorno. */
+.site-url { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; font: 500 19px/1.35 var(--font); letter-spacing: -0.01em; }
 .site-url span { min-width: 0; overflow-wrap: anywhere; }
 .site-url .icon { flex: none; color: var(--sky); }
 .site-bar-side { display: flex; align-items: center; flex: none; gap: 10px; margin-left: auto; }
