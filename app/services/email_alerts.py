@@ -19,8 +19,10 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import utcnow
 from ..models import User
-from . import mailer
+from . import email_templates, mailer
 from .accounts import normalize_email
+
+_ACCENT = {"alert": email_templates.RED, "good": email_templates.GREEN, "info": email_templates.SKY}
 
 logger = logging.getLogger("kaizo.email_alerts")
 
@@ -99,8 +101,15 @@ def start(db: Session, user: User, email: str, now: datetime | None = None) -> s
     if user.email_alert_pending == to and expires is not None and expires - CODE_TTL > now - RESEND_AFTER:
         raise EmailAlertError("Espera unos segundos antes de pedir otro código.")
     code = _code()
-    body = CODE_BODY.format(app=APP_NAME, code=code, minutes=int(CODE_TTL.total_seconds() // 60))
-    sent, error = mailer.send(to, CODE_SUBJECT, body)
+    minutes = int(CODE_TTL.total_seconds() // 60)
+    body = CODE_BODY.format(app=APP_NAME, code=code, minutes=minutes)
+    inner = (
+        email_templates.paragraphs("Usa este código para conectar tu correo a Keizo y empezar a recibir los avisos de seguridad de tu web:")
+        + email_templates.code_box(code)
+        + email_templates.paragraphs(f"Vence en {minutes} minutos. Si no lo pediste, ignora este mensaje.")
+    )
+    html_body = email_templates.shell("Tu código de conexión", "Tu código para conectar el correo a Keizo", inner)
+    sent, error = mailer.send(to, CODE_SUBJECT, body, html=html_body)
     if not sent:
         logger.warning("Correo: no se pudo enviar el código a %s (%s)", to, error)
         raise EmailAlertError("No pudimos enviar el código a ese correo. Revísalo e inténtalo de nuevo.", "email")
@@ -133,7 +142,10 @@ def confirm(db: Session, user: User, code: str, now: datetime | None = None) -> 
     user.email_alert_code_expires_at = None
     user.email_alert_code_attempts = 0
     db.commit()
-    mailer.send(user.email_alert, WELCOME_SUBJECT, WELCOME_BODY.format(app=APP_NAME))
+    welcome = WELCOME_BODY.format(app=APP_NAME)
+    inner = email_templates.paragraphs(welcome)
+    html_body = email_templates.shell("Correo conectado", "Tu correo quedó conectado a Keizo", inner, email_templates.GREEN)
+    mailer.send(user.email_alert, WELCOME_SUBJECT, welcome, html=html_body)
 
 
 def cancel(db: Session, user: User) -> None:
@@ -158,11 +170,22 @@ def set_paused(db: Session, user: User, paused: bool) -> None:
         db.commit()
 
 
-def send_alert(user: User, subject: str, text: str) -> bool:
-    """Envía un aviso al correo conectado (si está activo). Devuelve si salió."""
+def send_alert(user: User, subject: str, text: str, level: str = "info", cta_url: str | None = None, cta_text: str = "Ver en vivo") -> bool:
+    """Envía un aviso con la marca Keizo al correo conectado (si está activo). Devuelve si salió.
+
+    level: "alert" (rojo), "good" (verde) o "info" (sky). cta_url: enlace para el botón (p. ej. el Centro en vivo)."""
     if not active(user) or not user.email_alert:
         return False
-    sent, _ = mailer.send(user.email_alert, subject, text)
+    accent = _ACCENT.get(level, email_templates.SKY)
+    body_text = text
+    if cta_url:  # si hay botón, quitamos la línea "Mírala en vivo: …" para no repetir el enlace
+        kept = [ln for ln in text.splitlines() if not ln.strip().lower().startswith("mírala en vivo")]
+        body_text = "\n".join(kept).strip()
+    inner = email_templates.paragraphs(body_text)
+    if cta_url:
+        inner += email_templates.button(cta_text, cta_url, accent)
+    html_body = email_templates.shell(subject, subject, inner, accent)
+    sent, _ = mailer.send(user.email_alert, subject, text, html=html_body)
     return sent
 
 

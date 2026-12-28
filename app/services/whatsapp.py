@@ -707,7 +707,7 @@ def alert_attacks(db: Session, site: Site, now: datetime | None = None) -> Whats
         body = render("attack", params)
         result = _send(user.whatsapp_number or "", settings.whatsapp_template_attack, params, body) if wa_on else ("test", None, None)
         if email_on:
-            email_alerts.send_alert(user, f"Ataque en curso en {site.domain}", body)
+            email_alerts.send_alert(user, f"Ataque en curso en {site.domain}", body, level="alert", cta_url=_link(site))
         message = _record(
             db,
             user,
@@ -828,7 +828,7 @@ def alert_status(
     result = _send(user.whatsapp_number or "", template, [site.domain, detail, link], text) if wa_on else ("test", None, None)
     if email_on:
         subject = f"Tu web {site.domain} está caída" if kind == "down" else f"Tu web {site.domain} volvió a estar en línea"
-        email_alerts.send_alert(user, subject, text)
+        email_alerts.send_alert(user, subject, text, level="alert" if kind == "down" else "good", cta_url=link or None)
     message = _record(db, user, kind, user.whatsapp_number or "", text, result, site_id=site.id, created_at=now)
     db.commit()
     return message
