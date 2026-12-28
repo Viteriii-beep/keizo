@@ -23,11 +23,12 @@
   {% if correo.state == "code" %}
   <form class="mail-form" method="post" action="/panel/correo/confirmar" data-loading="Verificando…">
     <input type="hidden" name="site" value="{{ site.id }}">
-    <label class="footnote" for="mail-code">Escribe el código de 6 dígitos que enviamos a <strong>{{ correo.pending }}</strong> (revisa también la carpeta de Spam):</label>
+    <label class="footnote" for="mail-code">Escribe el código de 6 dígitos que enviamos a <strong>{{ correo.pending }}</strong>:</label>
     <div class="mail-form-row">
       <input id="mail-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456" required>
       <button class="btn btn-sm" type="submit">Verificar y conectar</button>
     </div>
+    <p class="footnote">¿No lo ves? Míralo en Spam y toca <strong>«No es spam»</strong>: así tus avisos llegarán a tu bandeja principal.</p>
   </form>
   <form method="post" action="/panel/correo/cambiar" class="mail-inline">
     <input type="hidden" name="site" value="{{ site.id }}">

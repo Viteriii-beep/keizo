@@ -94,7 +94,7 @@ def _code_hash(user_id: int, email: str, code: str) -> str:
     return hashlib.sha256(f"kaizo-mail|{user_id}|{email}|{code}".encode()).hexdigest()
 
 
-CODE_SUBJECT = "Tu código para cambiar el correo de avisos de Keizo"
+CODE_SUBJECT = "Tu código de verificación de Keizo"
 CODE_BODY = (
     "Hola,\n\n"
     "Tu código para recibir los avisos de {app} en este correo es:\n\n"
@@ -103,7 +103,7 @@ CODE_BODY = (
     "Vence en {minutes} minutos. Si no lo pediste, ignora este mensaje.\n\n"
     "— {app}"
 )
-WELCOME_SUBJECT = "Listo: tus avisos de Keizo llegarán aquí ✓"
+WELCOME_SUBJECT = "Listo: tus avisos de Keizo llegarán aquí"
 WELCOME_BODY = (
     "¡Listo! A partir de ahora {app} te enviará los avisos de seguridad de tu web a este correo.\n\n"
     "Te avisaremos al instante si atacan tu web o si se cae, y cuando todo vuelve a la normalidad.\n"
@@ -132,7 +132,7 @@ def start(db: Session, user: User, email: str, now: datetime | None = None) -> s
         + email_templates.code_box(code)
         + email_templates.paragraphs(f"Vence en {minutes} minutos. Si no lo pediste, ignora este mensaje.")
     )
-    html_body = email_templates.shell("Tu código de verificación", "Tu código para recibir los avisos de Keizo aquí", inner, badge="Verificación")
+    html_body = email_templates.shell("Tu código de verificación", inner, badge="Verificación")
     sent, error = mailer.send(to, CODE_SUBJECT, body, html=html_body)
     if not sent:
         logger.warning("Correo: no se pudo enviar el código a %s (%s)", to, error)
@@ -172,7 +172,7 @@ def send_welcome(email: str) -> None:
     """Correo de bienvenida. Va aparte de confirm() para que el cliente no espere a que salga."""
     welcome = WELCOME_BODY.format(app=APP_NAME)
     inner = email_templates.paragraphs(welcome)
-    html_body = email_templates.shell("Tus avisos llegarán aquí", "Tus avisos de Keizo llegarán a este correo", inner, email_templates.GREEN, badge="Conectado")
+    html_body = email_templates.shell("Tus avisos llegarán aquí", inner, email_templates.GREEN, badge="Conectado")
     mailer.send(email, WELCOME_SUBJECT, welcome, html=html_body)
 
 
@@ -226,7 +226,7 @@ def send_alert(
     inner = email_templates.paragraphs(body_text)
     if cta_url:
         inner += email_templates.button(cta_text, cta_url, accent)
-    html_body = email_templates.shell(subject, subject, inner, accent, badge=badge)
+    html_body = email_templates.shell(subject, inner, accent, badge=badge)
     sent, _ = mailer.send(to, subject, text, html=html_body)
     return sent
 
@@ -241,7 +241,7 @@ def mask(email: str | None) -> str:
 
 
 NOTICES = {
-    "enviado": ("info", "Te enviamos un código a ese correo. Revísalo (mira también Spam) y escríbelo aquí."),
+    "enviado": ("info", "Te enviamos un código a ese correo. Escríbelo aquí."),
     "conectado": ("ok", "¡Listo! Tus avisos llegarán a este correo."),
     "pausado": ("info", "Avisos por correo en pausa."),
     "reanudado": ("ok", "Avisos por correo reanudados."),

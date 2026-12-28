@@ -226,7 +226,7 @@ def _test_email() -> tuple[str, str, str]:
     text = "Los correos de Keizo funcionan. Desde aquí saldrán los códigos y los avisos de seguridad a tus clientes."
     inner = email_templates.paragraphs(text)
     green = email_templates.GREEN
-    html = email_templates.shell("Correo conectado", "Los correos de Keizo funcionan", inner, green, badge="Todo bien")
+    html = email_templates.shell("Correo conectado", inner, green, badge="Todo bien")
     return "Correo de Keizo conectado", text, html
 
 

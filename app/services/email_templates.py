@@ -82,15 +82,15 @@ def _chip(text: str, accent: str) -> str:
 
 def shell(
     title: str,
-    preheader: str,
     inner_html: str,
     accent: str = BLUE,
     badge: str | None = None,
     logo_url: str | None = None,
 ) -> str:
-    """Envuelve el contenido en la plantilla gris titanio de Keizo y devuelve el HTML completo."""
+    """Envuelve el contenido en la plantilla gris titanio de Keizo y devuelve el HTML completo.
+
+    Sin texto oculto: los filtros de spam lo penalizan."""
     safe_title = _esc(title)
-    safe_pre = _esc(preheader)
     logo = _esc(logo_url or LOGO_URL)
     chip = _chip(badge, accent) if badge else ""
     return f"""<!DOCTYPE html>
@@ -100,7 +100,6 @@ def shell(
 <meta name="supported-color-schemes" content="light">
 <title>{safe_title}</title></head>
 <body style="margin:0;padding:0;background-color:{PAGE};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{safe_pre}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:{PAGE};padding:32px 12px;">
 <tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background-color:{CARD};border:1px solid {BORDER};border-radius:20px;overflow:hidden;">
@@ -119,7 +118,8 @@ def shell(
   </td></tr>
   <tr><td bgcolor="{HEADER}" style="padding:20px 30px 24px;border-top:1px solid {BORDER};">
     <p style="margin:0;font-family:{FONT};font-size:12.5px;line-height:1.6;color:{MUTED};">
-      Enviado por <strong style="color:{TEXT};">Keizo</strong> &middot; protecci&oacute;n web 24/7. Mensaje autom&aacute;tico; no hace falta responder.
+      Enviado por <strong style="color:{TEXT};">Keizo</strong> &middot; protecci&oacute;n web 24/7. Mensaje autom&aacute;tico; no hace falta responder.<br>
+      Lo recibes por tu cuenta de Keizo. Puedes pausar los avisos desde tu panel.
     </p>
   </td></tr>
 </table>
