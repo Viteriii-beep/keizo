@@ -1498,3 +1498,84 @@ tbody tr { border-top: 1px solid var(--border); }
   .code-chip { flex-direction: column; align-items: stretch; padding: 12px; }
   .code-chip code { text-align: center; }
 }
+
+/* ================================================================ Teléfonos (iPhone y Android)
+   Va al final para mandar sobre lo anterior. Todo se toca con el pulgar: botones a lo ancho, nada de menos de 44 px,
+   y campos de 16 px (con menos, el iPhone hace zoom al escribir). */
+.container, .nav-inner, .footer-inner, .footer-bottom {
+  padding-left: max(var(--gutter), env(safe-area-inset-left)); padding-right: max(var(--gutter), env(safe-area-inset-right)); }
+.undo-toast { bottom: calc(28px + env(safe-area-inset-bottom)); }
+@media (hover: none) {
+  .lift:hover { transform: none; }  /* en táctil el «hover» se queda pegado después de tocar */
+}
+@media (max-width: 760px) {
+  /* Barra del sitio: volver y estado en una línea, la dirección debajo y el botón a lo ancho. */
+  .site-bar { gap: 8px 12px; padding: 10px 16px 16px; }
+  .site-bar-side { display: contents; }
+  .site-bar .back { order: 1; min-height: 44px; }
+  .site-bar-side > div { order: 2; margin-left: auto; }
+  .site-bar .status { padding: 6px 12px; font-size: 14px; }
+  .site-url { order: 3; }
+  .site-bar-side > .btn { order: 4; flex: 1 1 100%; height: 44px; margin-top: 6px; }
+}
+@media (max-width: 600px) {
+  .page { padding-top: 24px; padding-bottom: 48px; }
+  .page + .footer { margin-top: 0; }
+  .page-head { gap: 16px; margin-bottom: 24px; }
+  .btn-sm { height: 44px; }
+  .nav .btn-sm { height: 40px; }
+  .back { min-height: 44px; margin-bottom: 4px; }
+  .mail-form-row input, .wa-link-codeform input { font-size: 16px; min-height: 48px; }
+
+  /* Tarjetas con icono, título y estado: el estado arriba a la derecha y el texto a todo el ancho. */
+  .mail-card { padding: 20px 18px; }
+  .mail-head, .watch-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+  .mail-head .row-body, .watch-head .row-body { display: contents; }
+  .mail-head .card-title, .watch-head .card-title { margin: 0; font-size: 19px; }
+  .mail-head .footnote, .watch-head .footnote { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: 14px; }
+  .mail-head .pill, .watch-head .pill { grid-column: 3; grid-row: 1; margin: 0; }
+  .mail-head .tile-lg, .watch-head .tile-lg { width: 44px; height: 44px; border-radius: 13px; }
+  .mail-form-row .btn, .mail-form > div > .btn { flex: 1 1 100%; width: 100%; height: 48px; }
+  .mail-row { flex-direction: column; align-items: stretch; }
+  .mail-row .mail-text { flex: none; }
+  .mail-client .mail-row { padding: 16px; }
+  .mail-row .btn, .mail-actions .btn { width: 100%; }
+  .mail-actions form { flex: 1 1 calc(50% - 5px); }
+  .mail-actions .btn { padding: 0 10px; white-space: nowrap; }
+  .mail-change > summary, .mail-client .mail-change > summary { padding: 10px 0; font-size: 14px; }
+  .metrics-bar .mail-actions { flex: 1 1 100%; margin: 0; }
+
+  .site-card { padding: 20px 18px; gap: 16px; }
+  .site-card-head { gap: 12px; }
+  .site-card-head .tile-lg { width: 46px; height: 46px; border-radius: 14px; }
+  .site-card-domain { font-size: 17px; line-height: 1.3; }
+
+  .live-center { gap: 18px; padding: 20px 16px; }
+  .live-head-side { display: none; }
+  .watch { padding: 20px 16px; }
+  .watch-stats dd.watch-when { font-size: 15px; line-height: 1.3; padding-top: 4px; }
+  .defense-sev, .defense-origin-tag { font-size: 11px; }
+  .confirm-callout { align-items: flex-start; padding: 20px 18px; gap: 14px; }
+
+  .plan-strip { width: 100%; justify-content: space-between; }
+  .btn-block { max-width: 100%; min-width: 0; height: auto; min-height: 52px; padding: 10px 16px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .how-more > summary, .verify-advanced > summary { min-height: 44px; display: flex; align-items: center; }
+
+  /* «Copiar» debajo del código, no encima. */
+  .code-block pre { padding-right: 20px; }
+  .code-block > .copy-btn { position: static; display: flex; justify-content: center; width: calc(100% - 20px); height: 44px; margin: 0 10px 10px; font-size: 14px; }
+  .chart-label { font-size: 13px; }
+  .row-details > .row { flex-wrap: wrap; row-gap: 8px; }
+  .row-details > .row > .row-body { flex: 1 1 0; }
+  .row-details > .row > .pill { order: 1; margin-left: 50px; }
+  .row-details > .row:has(> .pill)::after { content: ""; order: 0; flex: 0 0 100%; height: 0; margin-top: -8px; }
+
+  /* Pie compacto: los enlaces en dos columnas y a buen tamaño para el dedo. */
+  .footer-inner { grid-template-columns: 1fr 1fr; gap: 24px 20px; padding-top: 32px; padding-bottom: 24px; }
+  .footer-inner > div:first-child, .footer-inner > div:last-child { grid-column: 1 / -1; }
+  .footer h4 { margin-bottom: 6px; }
+  .footer ul { gap: 0; }
+  .footer li a { display: flex; align-items: center; min-height: 40px; }
+  .footer li p { padding: 4px 0; }
+  .footer-bottom { flex-direction: column; gap: 6px; padding-top: 18px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
