@@ -8,7 +8,7 @@
 {% set down = watch and watch.status == "down" and not watch.confirming %}
 <div class="glass site-bar fade-up">
   <a class="back" href="/panel">{{ icon("chevron", 16) }} Mis sitios</a>
-  <h1>{{ site.domain }}</h1>
+  <h1 class="site-url">{{ icon("globe", 18) }}<span>{{ site.domain }}</span></h1>
   <div class="site-bar-side">
     <div>
       {% if d.online %}<span class="status status-online"><span class="status-dot live"></span>Protegiendo ahora{% if site.agent_mode == "monitor" %} · modo monitor{% endif %}</span>
