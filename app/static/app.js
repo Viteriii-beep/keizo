@@ -238,6 +238,125 @@
     setTimeout(function () { mailDone.remove(); }, 3100);
   }
 
+  // 4j) Mis sitios: mantener presionada una web la elimina. Desaparece al momento, pero el borrado real
+  //     espera unos segundos por si se toca «Deshacer» (o se hace al salir de la página).
+  var undoBox = document.querySelector("[data-undo]");
+  if (undoBox) {
+    var HOLD_DELAY = 250, HOLD_MS = 1450, UNDO_MS = 6000;
+    var undoText = undoBox.querySelector("[data-undo-text]"), undoBtn = undoBox.querySelector("[data-undo-btn]");
+    var siteCount = document.querySelector("[data-site-count]"), siteHint = document.querySelector("[data-site-hint]");
+    var pending = null, toastTimer = 0;
+
+    // Las demás tarjetas se deslizan a su nuevo lugar en vez de saltar.
+    var reflow = function (change) {
+      var cards = Array.prototype.slice.call(document.querySelectorAll(".site-grid > *"));
+      var before = cards.map(function (el) { return el.getBoundingClientRect(); });
+      change();
+      if (reducedMotion) return;
+      cards.forEach(function (el, i) {
+        var now = el.getBoundingClientRect(), dx = before[i].left - now.left, dy = before[i].top - now.top;
+        if (!before[i].width || !now.width || (!dx && !dy) || !el.animate) return;
+        el.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+      });
+    };
+    var updateCount = function () {
+      var left = document.querySelectorAll("[data-hold-delete]:not([hidden])").length;
+      if (siteCount) siteCount.textContent = left;
+      if (siteHint) siteHint.hidden = !left;
+    };
+    var restore = function (card) {
+      reflow(function () { card.hidden = false; card.classList.remove("is-gone"); });
+      updateCount();
+    };
+    var toast = function (text, canUndo, ms) {
+      clearTimeout(toastTimer);
+      undoText.textContent = text;
+      undoBtn.hidden = !canUndo;
+      undoBox.hidden = false;
+      toastTimer = setTimeout(function () { undoBox.hidden = true; }, ms);
+    };
+    // Borra de verdad lo que estaba esperando. Si falla, la tarjeta vuelve y se avisa.
+    var commit = function () {
+      if (!pending) return Promise.resolve();
+      var item = pending;
+      pending = null;
+      clearTimeout(item.timer);
+      return fetch(item.url, { method: "POST", credentials: "same-origin", keepalive: true, headers: { Accept: "application/json" } })
+        .then(function (r) { if (r.status === 404) return { ok: true }; if (!r.ok || r.redirected) throw new Error(); return r.json(); })
+        .then(function (data) {
+          if (!data.ok) throw new Error();
+          if (item.card.parentNode) item.card.parentNode.removeChild(item.card);
+        })
+        .catch(function () { restore(item.card); toast("No se pudo eliminar " + item.name + ". Inténtalo de nuevo.", false, 5000); });
+    };
+    var removeCard = function (card) {
+      commit();
+      var item = { card: card, url: card.getAttribute("data-hold-delete"), name: card.getAttribute("data-name"), timer: 0 };
+      pending = item;
+      card.classList.add("is-gone");
+      setTimeout(function () {
+        if (!card.classList.contains("is-gone")) return;  // se deshizo antes de terminar
+        reflow(function () { card.hidden = true; });
+        updateCount();
+      }, reducedMotion ? 0 : 400);
+      toast(item.name + " eliminada", true, UNDO_MS);
+      item.timer = setTimeout(commit, UNDO_MS);
+    };
+    undoBtn.addEventListener("click", function () {
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      var card = pending.card;
+      pending = null;
+      undoBox.hidden = true;
+      restore(card);
+    });
+    window.addEventListener("pagehide", commit);
+    // Conectar otra web con un borrado en espera: primero se borra, para que el límite del plan ya cuente bien.
+    document.addEventListener("submit", function (event) {
+      if (!pending) return;
+      var form = event.target;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      undoBox.hidden = true;
+      commit().then(function () { form.submit(); });
+    }, true);
+
+    document.querySelectorAll("[data-hold-delete]").forEach(function (card) {
+      var fill = document.createElement("span");
+      fill.className = "site-card-hold";
+      card.appendChild(fill);
+      var startTimer = 0, endTimer = 0, x = 0, y = 0, held = false, touch = false;
+      var stop = function () { clearTimeout(startTimer); clearTimeout(endTimer); card.classList.remove("is-holding"); };
+      card.addEventListener("pointerdown", function (event) {
+        if (event.button !== 0 || !event.isPrimary) return;
+        stop();
+        held = false;
+        touch = event.pointerType !== "mouse";
+        x = event.clientX; y = event.clientY;
+        startTimer = setTimeout(function () {
+          held = true;
+          card.classList.remove("fade-up");
+          card.classList.add("is-holding");
+        }, HOLD_DELAY);
+        endTimer = setTimeout(function () {
+          stop();
+          if (touch && navigator.vibrate) navigator.vibrate(18);
+          removeCard(card);
+        }, HOLD_MS);
+      });
+      card.addEventListener("pointermove", function (event) {
+        if (Math.abs(event.clientX - x) > 10 || Math.abs(event.clientY - y) > 10) stop();
+      });
+      ["pointerup", "pointercancel", "pointerleave"].forEach(function (name) { card.addEventListener(name, stop); });
+      // Soltar antes de tiempo cancela, y no abre la web.
+      card.addEventListener("click", function (event) { if (held) { event.preventDefault(); held = false; } });
+      card.addEventListener("contextmenu", function (event) { if (touch) event.preventDefault(); });
+      card.addEventListener("keydown", function (event) {
+        if (event.key === "Delete" && !event.repeat) { event.preventDefault(); card.classList.remove("fade-up"); removeCard(card); }
+      });
+    });
+  }
+
   // 5) Botones de copiar.
   document.querySelectorAll("[data-copy]").forEach(function (button) {
     button.addEventListener("click", function () {

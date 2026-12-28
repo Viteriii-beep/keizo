@@ -674,6 +674,25 @@ details.row-details[open] > summary .chevron { transform: rotate(90deg); }
 .site-card-head { display: flex; align-items: center; gap: 14px; }
 .site-card-domain { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .site-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 14px; }
+/* Mantener presionada una web la elimina: tiembla, se llena de rojo y se desvanece. */
+.site-card[hidden] { display: none; }
+[data-hold-delete] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
+.site-card-hold { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; clip-path: inset(0 100% 0 0);
+  background: rgba(255, 69, 58, 0.2); }
+.site-card.is-holding { border-color: rgba(255, 69, 58, 0.5); animation: site-shake 0.26s ease-in-out infinite; }
+.site-card.is-holding .site-card-hold { clip-path: inset(0); transition: clip-path 1.2s linear; }
+.site-card.is-gone { pointer-events: none; animation: site-gone 0.42s var(--ease) both; }
+@keyframes site-shake { 0%, 100% { transform: scale(0.985) rotate(-0.35deg); } 50% { transform: scale(0.985) rotate(0.35deg); } }
+@keyframes site-gone { to { opacity: 0; transform: scale(0.72); filter: blur(10px); } }
+.site-hint { margin: 18px 0 0; }
+.undo-toast { position: fixed; left: 50%; bottom: 28px; z-index: 60; display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px);
+  padding: 12px 14px 12px 20px; border-radius: 16px; font-size: 15px; color: var(--text); background: #1c1c21; border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.8); transform: translateX(-50%); }
+.undo-toast[hidden] { display: none; }
+.undo-toast span { min-width: 0; overflow-wrap: anywhere; }
+.undo-toast button { flex: none; padding: 7px 12px; border: 0; border-radius: 10px; font: 600 15px var(--font); color: var(--sky-soft);
+  background: rgba(10, 132, 255, 0.16); cursor: pointer; }
+.undo-toast button[hidden] { display: none; }
 .site-card-number { font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 
 .chart { width: 100%; height: auto; overflow: visible; }

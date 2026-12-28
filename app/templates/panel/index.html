@@ -9,7 +9,7 @@
   </div>
   {% set ps = plan_state(user) %}
   <div class="plan-strip">
-    <span class="pill {{ 'pill-blue' if plan.key == 'pro' else 'pill-gray' }}">{{ "Prueba Pro" if ps.trial else "Plan " ~ plan.name }} · {{ sites|length }} de {{ plan.max_sites }} sitios</span>
+    <span class="pill {{ 'pill-blue' if plan.key == 'pro' else 'pill-gray' }}"><span>{{ "Prueba Pro" if ps.trial else "Plan " ~ plan.name }} · <span data-site-count>{{ sites|length }}</span> de {{ plan.max_sites }} sitios</span></span>
     <a class="btn btn-glass btn-sm" href="/cuenta/plan">Mi plan</a>
   </div>
 </div>
@@ -21,7 +21,7 @@
   {% for item in sites %}
   {% set site = item.site %}
   {% set down = site.monitor_status == "down" %}
-  <a class="glass site-card lift fade-up" href="/panel/sitios/{{ site.id }}">
+  <a class="glass site-card lift fade-up" href="/panel/sitios/{{ site.id }}" draggable="false" data-hold-delete="/panel/sitios/{{ site.id }}/eliminar" data-name="{{ site.domain }}">
     <div class="site-card-head">
       {% if down %}{{ tile("alert", "red", 20, "tile-lg") }}
       {% elif item.online %}{{ tile("shield-check", "green", 20, "tile-lg") }}
@@ -68,4 +68,8 @@
     <button class="btn btn-block" type="submit">Conectar</button>
   </form>
 </div>
+{% if sites %}
+<p class="footnote site-hint" data-site-hint>Para eliminar una web, mantén presionada su tarjeta.</p>
+<div class="undo-toast" data-undo role="status" hidden><span data-undo-text></span><button type="button" data-undo-btn>Deshacer</button></div>
+{% endif %}
 {% endblock %}

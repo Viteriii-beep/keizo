@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..db import utcnow
-from ..models import Site, User
+from ..models import AttackEvent, Site, SiteCheck, User, WhatsAppMessage
 from ..scanner.net import TargetError, normalize_domain
 from ..security import hash_token, new_api_key
 from . import monitor
@@ -66,6 +66,15 @@ def add_site(
 def get_user_site(db: Session, user: User, site_id: int) -> Site | None:
     site = db.get(Site, site_id)
     return site if site is not None and site.user_id == user.id else None
+
+
+def delete_site(db: Session, site: Site) -> None:
+    """Elimina la web y todo lo suyo (revisiones, ataques y avisos). No se puede recuperar.
+    Se borra tabla por tabla porque SQLite no aplica los borrados en cascada."""
+    for model in (SiteCheck, AttackEvent, WhatsAppMessage):
+        db.execute(delete(model).where(model.site_id == site.id))
+    db.execute(delete(Site).where(Site.id == site.id))
+    db.commit()
 
 
 def verify_site(db: Session, site: Site, *, allow_private: bool) -> bool:

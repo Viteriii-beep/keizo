@@ -238,6 +238,13 @@ def live_updates(
     return JSONResponse(updates, headers={"Cache-Control": "no-store"})
 
 
+@router.post("/sitios/{site_id}/eliminar")
+def delete_site(db: DbSession, user: RequiredUser, site_id: int) -> JSONResponse:
+    """Elimina una web del panel (se pide al mantener presionada su tarjeta, tras el plazo de «Deshacer»)."""
+    sites.delete_site(db, _site_or_404(db, user, site_id))
+    return JSONResponse({"ok": True})
+
+
 @router.post("/sitios/{site_id}/clave", response_model=None)
 def create_api_key(request: Request, db: DbSession, user: RequiredUser, site_id: int) -> Response:
     site = _site_or_404(db, user, site_id)
