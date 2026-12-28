@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, tile, kpi, meter, copy_block, bar_chart %}
+{% from "partials/ui.html" import icon, tile, kpi, meter, copy_block, bar_chart, page_tabs %}
 {% block title %}{{ site.domain }} · {{ app_name }}{% endblock %}
 {% block scripts %}<script src="/static/live.js?v={{ version }}" defer></script>{% endblock %}
 {% block content %}
@@ -24,12 +24,19 @@
   </div>
 </div>
 {% include "partials/plan_banner.html" %}
+{%- set tabs = [("vivo", "en-vivo", "En vivo")] %}
+{%- if watch %}{% set tabs = tabs + [("vigilancia", "vigilancia", "Vigilancia")] %}{% endif %}
+{%- if d.blocked_total or (site.verified_at and not hosted) %}{% set tabs = tabs + [("ataques", "ataques", "Ataques")] %}{% endif %}
+{%- set tabs = tabs + ([("conectar", "conectar", "Sello" if hosted else "Agente")] if site.verified_at else [("confirmar", "confirmar", "Confirmar")]) %}
+{{ page_tabs(tabs, "Opciones de " ~ site.domain) }}
+<div data-tab="vivo">
 {% include "partials/correo.html" %}
 
 {% include "partials/live.html" %}
+</div>
 
 {% if watch %}
-<section class="glass card watch mt-4 fade-up" aria-labelledby="watch-title">
+<section class="glass card watch mt-4 fade-up" id="vigilancia" data-tab="vigilancia" aria-labelledby="watch-title">
   <div class="watch-head">
     {{ tile("pulse", "red" if down else "green", 20, "tile-lg") }}
     <div class="row-body">
@@ -58,6 +65,7 @@
 </section>
 {% endif %}
 
+<div id="ataques" data-tab="ataques">
 {% if site.verified_at and not hosted %}
 <section class="kpis{% if watch %} mt-4{% endif %}">
   {{ kpi("Bloqueados hoy", d.blocked_today|miles, "ataques detenidos", "red", "shield-check", d.blocked_today) }}
@@ -127,9 +135,10 @@
   </ul>
 </section>
 {% endif %}
+</div>
 
 {% if site.verified_at %}
-<section class="mt-5" id="conectar">
+<section class="mt-5" id="conectar" data-tab="conectar">
 {% if hosted %}
   <div class="list-head"><h2>Protección de tu web</h2></div>
   <div class="grid-2">
@@ -211,7 +220,7 @@
 {% endif %}
 
 {% if not site.verified_at %}
-<section class="glass confirm-callout mt-5 fade-up">
+<section class="glass confirm-callout mt-5 fade-up" id="confirmar" data-tab="confirmar">
   {{ tile("seal", "gradient", 20, "tile-lg") }}
   <div class="row-body">
     <div class="confirm-title">Tu web ya está conectada y vigilada</div>
@@ -221,6 +230,6 @@
 </section>
 {% endif %}
 {% if correo.enabled and correo.state == "on" and (correo.celebrate or not correo.visible) %}
-<p class="footnote mail-foot">Avisos por correo activos · <a href="/panel/sitios/{{ site.id }}?correo=ajustes#correo">Cambiar o pausar</a></p>
+<p class="footnote mail-foot" data-tab="vivo">Avisos por correo activos · <a href="/panel/sitios/{{ site.id }}?correo=ajustes#correo">Cambiar o pausar</a></p>
 {% endif %}
 {% endblock %}

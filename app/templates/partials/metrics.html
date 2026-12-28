@@ -1,6 +1,7 @@
 {# Las cifras del panel del dueño. La página las vuelve a pedir sola cada pocos segundos (app.js). #}
 {% from "partials/ui.html" import icon, kpi, meter, bar_chart %}
 {% set c = d.cards %}
+<div data-tab="personas">
 <div class="alert alert-info" role="note">{{ icon("user", 18) }}<span><strong>Solo personas reales.</strong> Una visita cuenta únicamente cuando un navegador real la confirma. No cuentan los robots, las pruebas automáticas ni tus propias visitas desde este dispositivo.</span></div>
 
 <div class="list-head mt-4"><h2>Personas</h2></div>
@@ -11,6 +12,8 @@
   {{ kpi("Nota promedio", c.avg_score if c.avg_score is not none else "—", "de las webs analizadas", "", "chart") }}
 </section>
 
+</div>
+<div id="ingresos" data-tab="ingresos">
 <div class="list-head mt-4"><h2>Ingresos</h2><span class="footnote">Pagos confirmados por {{ payment_provider_name() }}</span></div>
 <section class="kpis">
   {{ kpi("Suscriptores Pro", c.pro_users|miles, "con el plan activo", "green", "seal", c.pro_users) }}
@@ -19,6 +22,8 @@
   {{ kpi("En prueba gratis", c.trial_users|miles, c.payments_total|miles ~ " pagos recibidos", "", "clock", c.trial_users) }}
 </section>
 
+</div>
+<div id="proteccion" data-tab="proteccion">
 <div class="list-head mt-4"><h2>Protección</h2></div>
 <section class="kpis">
   {{ kpi("Sitios protegidos", c.sites_protected|miles, "agente activo en 24 h", "green", "shield-check", c.sites_protected) }}
@@ -26,7 +31,9 @@
   {{ kpi("Ataques bloqueados", c.attacks_total|miles, "en todos los sitios", "red", "ban", c.attacks_total) }}
   {{ kpi("Análisis profundos", c.deep_total|miles, "con dominio verificado", "sky", "lock", c.deep_total) }}
 </section>
+</div>
 
+<div data-tab="personas">
 <div class="grid-2 mt-4">
   <section data-reveal>
     <div class="list-head"><h2>Embudo</h2><span class="footnote">Últimos 30 días</span></div>
@@ -70,4 +77,5 @@
       {% endfor %}
     </ul>
   </section>
+</div>
 </div>

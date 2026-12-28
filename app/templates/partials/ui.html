@@ -108,3 +108,10 @@
   <line class="chart-axis" x1="0" y1="108.5" x2="{{ points|length * w }}" y2="108.5"></line>
 </svg>
 {%- endmacro %}
+
+{# Pestañas de una página en teléfonos: cada una muestra sus bloques data-tab (app.js). Sin JavaScript son enlaces a cada parte. #}
+{% macro page_tabs(items, label) -%}
+<nav class="page-tabs" data-tabs aria-label="{{ label }}">
+  {% for key, target, text in items %}<a href="#{{ target }}" data-tab-to="{{ key }}">{{ text }}</a>{% endfor %}
+</nav>
+{%- endmacro %}

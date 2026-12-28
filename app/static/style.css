@@ -1499,6 +1499,8 @@ tbody tr { border-top: 1px solid var(--border); }
   .code-chip code { text-align: center; }
 }
 
+.tabbar, .page-tabs { display: none; }  /* solo en teléfonos, más abajo */
+
 /* ================================================================ Teléfonos (iPhone y Android)
    Va al final para mandar sobre lo anterior. Todo se toca con el pulgar: botones a lo ancho, nada de menos de 44 px,
    y campos de 16 px (con menos, el iPhone hace zoom al escribir). */
@@ -1578,4 +1580,60 @@ tbody tr { border-top: 1px solid var(--border); }
   .footer li a { display: flex; align-items: center; min-height: 40px; }
   .footer li p { padding: 4px 0; }
   .footer-bottom { flex-direction: column; gap: 6px; padding-top: 18px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
+
+/* Como una app: opciones principales fijas abajo y, dentro de cada página, pestañas en vez de una fila larga. */
+@media (max-width: 760px) {
+  .nav-in-tabbar { display: none; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; display: flex; justify-content: space-around;
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: rgba(12, 12, 16, 0.86); border-top: 1px solid var(--border);
+    -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); }
+  .tabbar-item { flex: 1; min-width: 0; min-height: 50px; display: grid; justify-items: center; align-content: center; gap: 3px;
+    color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: 0; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .tabbar-item:hover { color: var(--text-2); }
+  .tabbar-item.is-active { color: var(--sky); }
+  .tabbar-item:active .icon { transform: scale(0.9); }
+  .has-tabbar .footer-bottom { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .has-tabbar .undo-toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .is-app .footer-inner { display: none; }
+  .is-app .footer-bottom { border-top: 0; text-align: center; align-items: center; }
+
+  .page-tabs { position: sticky; top: calc(var(--nav-h) + 6px); z-index: 40; display: flex; gap: 2px; margin: 0 0 16px; padding: 4px;
+    border-radius: 14px; background: rgba(26, 26, 33, 0.9); border: 1px solid var(--border);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+  .page-tabs a { flex: 1 1 auto; min-width: 0; min-height: 40px; display: grid; place-items: center; padding: 0 4px; border-radius: 10px;
+    color: var(--text-2); font-size: 14px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s var(--ease), color 0.2s var(--ease); }
+  .page-tabs a[aria-current] { color: #fff; background: rgba(255, 255, 255, 0.13); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+  .is-tab-off { display: none !important; }
+  [data-tab], [data-tab] [id] { scroll-margin-top: 62px; }  /* que las pestañas no tapen el título */
+  .is-tab-first, .is-tab-first > :first-child { margin-top: 0; }
+  .site-bar { margin-bottom: 12px; padding-bottom: 12px; }
+  .page-head:has(> form) { position: relative; }
+  .page-head > form { position: absolute; right: 0; bottom: 0; }
+  .has-tabbar .plan-strip > .btn[href="/cuenta/plan"] { display: none; }  /* ya está en la barra de abajo */
+  .site-bar-side > .btn { display: none; }  /* lo mismo está en su pestaña */
+}
+@media (max-width: 600px) {
+  /* Portada: las ventajas como widgets de dos en dos y los pasos en filas cortas. */
+  .hero { padding: 32px 0 28px; }
+  .radar { width: min(62vw, 260px); }
+  .section { padding: 44px 0; }
+  .section-tight { padding: 28px 0; }
+  .section-head { margin-bottom: 24px; }
+  .stat { padding: 20px 14px; }
+  .bento { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .bento-card { min-height: 0; padding: 18px 16px; }
+  .bento-card .tile-lg { width: 42px; height: 42px; border-radius: 13px; }
+  .bento-card h3 { font-size: 16.5px; line-height: 1.2; margin: 14px 0 6px; }
+  .bento-card p { font-size: 14px; line-height: 1.45; }
+  .bento-feature { grid-column: 1 / -1; padding: 22px 20px; }
+  .bento-feature h3 { font-size: 21px; }
+  .bento-feature p { font-size: 15.5px; }
+  .steps { gap: 12px; }
+  .step { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; align-items: start; padding: 18px; }
+  .step-num { grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 13px; }
+  .step h3 { margin: 0 0 4px; font-size: 17px; }
+  .step p { font-size: 14.5px; }
 }

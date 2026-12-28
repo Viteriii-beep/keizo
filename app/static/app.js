@@ -450,6 +450,7 @@
             shown = html;
             metrics.innerHTML = html;
             metrics.querySelectorAll("[data-reveal]").forEach(function (el) { el.classList.add("is-visible"); });
+            document.dispatchEvent(new Event("keizo:content"));  // las pestañas del teléfono se aplican a lo nuevo
           }
           if (clock) clock.textContent = "En vivo · " + new Date().toLocaleTimeString("es");
         })
@@ -458,6 +459,49 @@
     };
     setInterval(refresh, 10000);
     document.addEventListener("visibilitychange", refresh);
+  }
+
+  // 4l) Pestañas en teléfonos: cada una muestra solo su parte de la página (en computadora se ve todo).
+  var tabs = document.querySelector("[data-tabs]");
+  if (tabs) {
+    var links = Array.prototype.slice.call(tabs.querySelectorAll("[data-tab-to]")), current = "";
+    var applyTab = function () {
+      var first = null;
+      document.querySelectorAll("[data-tab]").forEach(function (part) {
+        var on = part.getAttribute("data-tab").split(" ").indexOf(current) > -1;
+        part.classList.toggle("is-tab-off", !on);
+        part.classList.toggle("is-tab-first", on && !first);
+        if (on && !first) first = part;
+      });
+      links.forEach(function (link) {
+        if (link.getAttribute("data-tab-to") === current) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
+      });
+      return first;
+    };
+    var tabOf = function (hash) {  // la pestaña donde vive un enlace como #conectar
+      var target = hash.length > 1 && document.getElementById(hash.slice(1));
+      var part = target && target.closest("[data-tab]");
+      return part ? part.getAttribute("data-tab").split(" ")[0] : "";
+    };
+    current = tabOf(location.hash) || links[0].getAttribute("data-tab-to");
+    applyTab();
+    links.forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        current = link.getAttribute("data-tab-to");
+        var first = applyTab();
+        var top = first.getBoundingClientRect().top + window.scrollY - (nav ? nav.offsetHeight : 0) - tabs.offsetHeight - 24;
+        if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+      });
+    });
+    window.addEventListener("hashchange", function () {
+      var next = tabOf(location.hash);
+      if (!next) return;
+      current = next; applyTab();
+      document.getElementById(location.hash.slice(1)).scrollIntoView();
+    });
+    document.addEventListener("keizo:content", applyTab);
   }
 
   // 5) Botones de copiar.

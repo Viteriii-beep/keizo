@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, copy_block %}
+{% from "partials/ui.html" import icon, copy_block, page_tabs %}
 {% block title %}Métricas · {{ app_name }}{% endblock %}
 {% block track %}off{% endblock %}
+{% block body_class %}is-app{% endblock %}
+{% block tabbar %}{% endblock %}
 {% block content %}
 <div class="page-head fade-up">
   <div>
@@ -11,8 +13,10 @@
   <form method="post" action="/admin/salir"><button class="btn btn-glass btn-sm" type="submit">{{ icon("logout", 16) }} Salir</button></form>
 </div>
 
+{{ page_tabs([("personas", "metricas", "Personas"), ("ingresos", "ingresos", "Ingresos"), ("proteccion", "proteccion", "Protección"), ("ajustes", "correo", "Ajustes")], "Partes del panel") }}
+
 {# Correo desde el que Keizo envía códigos y avisos. Se conecta una vez con un script de Google (ver mail_config.py). #}
-<section class="glass card mail-card fade-up" id="correo" aria-labelledby="admin-mail-title">
+<section class="glass card mail-card fade-up" id="correo" data-tab="ajustes" aria-labelledby="admin-mail-title">
   <div class="mail-head">
     <span class="mail-app" aria-hidden="true">{{ icon("mail", 22, 2) }}</span>
     <div class="row-body">
@@ -54,7 +58,7 @@
 </section>
 
 {# Presentar Keizo a Google: la etiqueta de Search Console se guarda aquí y sale en la portada. #}
-<section class="glass card mail-card mt-4 fade-up" id="google" aria-labelledby="google-title">
+<section class="glass card mail-card mt-4 fade-up" id="google" data-tab="ajustes" aria-labelledby="google-title">
   <div class="mail-head">
     <span class="mail-app" aria-hidden="true">{{ icon("search", 22, 2) }}</span>
     <div class="row-body">
@@ -81,7 +85,7 @@
 </section>
 
 {# Empezar de 0 no borra nada: solo cambia desde cuándo se cuenta. #}
-<div class="metrics-bar mt-4">
+<div class="metrics-bar mt-4" data-tab="personas ingresos proteccion">
   <span class="pill pill-green"><span class="status-dot live"></span> <span data-live-clock>En vivo</span></span>
   <span class="footnote">{% if d.since %}Contando desde que empezaste de 0, {{ d.since|hace }}.{% else %}Contando todo el historial.{% endif %}</span>
   <div class="mail-actions">
