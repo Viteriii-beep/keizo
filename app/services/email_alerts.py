@@ -59,24 +59,31 @@ def effective_email(user: User | None) -> str | None:
 
 
 def is_custom(user: User | None) -> bool:
-    """True si el cliente cambió el correo de avisos a uno distinto del de su registro (confirmado)."""
-    return bool(user and user.email_alert and user.email_alert_verified_at)
+    """True si el cliente verificó un correo distinto del de su registro."""
+    if not (user and user.email_alert and user.email_alert_verified_at):
+        return False
+    return (user.email_alert or "").strip().lower() != (user.email or "").strip().lower()
+
+
+def confirmed(user: User | None) -> bool:
+    """True si el cliente verificó con un código el correo donde recibe los avisos."""
+    return bool(user and user.email_alert_verified_at)
 
 
 def active(user: User | None) -> bool:
-    """Los avisos por correo salen (hay a dónde enviarlos y no están en pausa, y el correo está disponible)."""
-    return bool(mailer.available() and effective_email(user) and not (user and user.email_alert_paused))
+    """Los avisos por correo salen: hay servidor (cartero), el cliente verificó su correo y no está en pausa."""
+    return bool(mailer.available() and confirmed(user) and not (user and user.email_alert_paused))
 
 
 def card_state(user: User, now: datetime | None = None) -> str:
-    """paused (en pausa) · code (esperando el código de un correo nuevo) · on (avisos activos; por defecto)."""
+    """code (esperando el PIN) · on / paused (verificado) · off (aún sin verificar: muestra «Verificar»)."""
     now = now or utcnow()
     expires = user.email_alert_code_expires_at
     if user.email_alert_pending and expires is not None and expires > now:
         return "code"
-    if user.email_alert_paused:
-        return "paused"
-    return "on"
+    if not confirmed(user):
+        return "off"
+    return "paused" if user.email_alert_paused else "on"
 
 
 def _code() -> str:

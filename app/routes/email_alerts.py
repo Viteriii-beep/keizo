@@ -43,6 +43,20 @@ def connect(request: Request, db: DbSession, user: RequiredUser, site: SiteForm,
     return _back(db, user, site, correo="enviado")
 
 
+@router.post("/verificar")
+def verify(request: Request, db: DbSession, user: RequiredUser, site: SiteForm) -> RedirectResponse:
+    """Envía un PIN al correo de registro del cliente para verificarlo y empezar a recibir los avisos."""
+    if not limiter.allow(f"mail-code:{user.id}", limit=5, window_seconds=600) or not limiter.allow(
+        f"mail-code-ip:{client_ip(request)}", limit=15, window_seconds=3600
+    ):
+        return _back(db, user, site, correo_error="muchos")
+    try:
+        email_alerts.start(db, user, user.email)
+    except email_alerts.EmailAlertError as exc:
+        return _back(db, user, site, correo_error=str(exc) if exc.args else "no_disponible")
+    return _back(db, user, site, correo="enviado")
+
+
 @router.post("/confirmar")
 def confirm(db: DbSession, user: RequiredUser, site: SiteForm, code: TextForm = "") -> RedirectResponse:
     try:
