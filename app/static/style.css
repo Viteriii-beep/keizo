@@ -632,12 +632,18 @@ details.row-details[open] > summary .chevron { transform: rotate(90deg); }
 .back:hover { color: var(--text); }
 .back .icon { transform: rotate(180deg); }
 /* Barra del sitio: volver, dominio y estado en una sola pieza, del mismo ancho que el Centro en vivo. */
-.page:has(.site-bar) { padding-top: clamp(16px, 2vw, 24px); }
+.page:has(.site-bar) { padding-top: clamp(16px, 2vw, 24px); padding-bottom: 52px; }
+.page:has(.site-bar) + .footer { margin-top: 0; }
 .site-bar { display: flex; align-items: center; gap: 12px 20px; padding: 14px 16px 14px 22px; margin-bottom: 20px; border-radius: 20px; }
 .site-bar .back { flex: none; margin: 0; padding-right: 20px; border-right: 1px solid var(--border); line-height: 28px; }
 /* La dirección de la web: letra de la marca, fina y sin contorno. */
 .site-url { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; font: 500 19px/1.35 var(--font); letter-spacing: -0.01em; }
-.site-url span { min-width: 0; overflow-wrap: anywhere; }
+/* Un reflejo celeste recorre la dirección de izquierda a derecha y descansa antes de repetirse. */
+.site-url span { min-width: 0; overflow-wrap: anywhere; color: transparent;
+  background: linear-gradient(100deg, var(--text) 42%, #38b6ff 50%, var(--text) 58%) 100% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; animation: site-url-sheen 5s ease-in-out infinite; }
+@keyframes site-url-sheen { 0% { background-position: 100% 0; } 50%, 100% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .site-url span { animation: none; } }
 .site-url .icon { flex: none; color: var(--sky); }
 .site-bar-side { display: flex; align-items: center; flex: none; gap: 10px; margin-left: auto; }
 @media (max-width: 760px) {
