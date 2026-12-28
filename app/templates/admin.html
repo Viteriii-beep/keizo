@@ -11,6 +11,45 @@
   </div>
   <form method="post" action="/admin/salir"><button class="btn btn-glass btn-sm" type="submit">{{ icon("logout", 16) }} Salir</button></form>
 </div>
+
+{# Correo (SMTP) desde el que Keizo envía los avisos a los clientes. Se pega una vez; queda guardado en la base. #}
+<section class="glass card mail-card fade-up" id="correo" aria-labelledby="admin-mail-title">
+  <div class="mail-head">
+    <span class="mail-app" aria-hidden="true">{{ icon("mail", 22, 2) }}</span>
+    <div class="row-body">
+      <h2 class="card-title" id="admin-mail-title">Correo de avisos</h2>
+      <p class="footnote">Desde aquí salen los avisos por correo a tus clientes. Pega el Gmail una vez y queda guardado (sobrevive a los reinicios).</p>
+    </div>
+    {% if mail.enabled %}<span class="pill pill-green"><span class="status-dot live"></span> Activo</span>
+    {% else %}<span class="pill pill-red">Sin configurar</span>{% endif %}
+  </div>
+
+  {%- set mnote = {"guardado": "Correo guardado. Los avisos a tus clientes ya salen por este correo.", "prueba_ok": "Correo de prueba enviado. Revisa la bandeja de " ~ mail.user ~ " (mira también Spam).", "quitado": "Quitamos la configuración de correo."} %}
+  {%- set merr = {"prueba_falla": "No se pudo enviar la prueba. Revisa la contraseña de aplicación de Gmail.", "sin_config": "Primero guarda el correo."} %}
+  {% if mnote.get(mail.notice) %}<p class="mail-note is-ok">{{ mnote.get(mail.notice) }}</p>{% endif %}
+  {% if merr.get(mail.error) %}<p class="mail-note is-error">{{ merr.get(mail.error) }}</p>{% endif %}
+
+  {% if mail.from_env %}
+  <p class="mail-text">Configurado por variables de entorno (Render). Enviando desde <strong>{{ mail.user }}</strong>.</p>
+  {% else %}
+  <form class="mail-form" method="post" action="/admin/correo">
+    <div class="field"><label for="m-user">Correo que envía (usuario)</label><input class="input" id="m-user" name="user" type="email" autocomplete="off" value="{{ mail.user }}" placeholder="keizoavisos@gmail.com" required></div>
+    <div class="field"><label for="m-pass">Contraseña de aplicación (16 letras de Gmail)</label><input class="input" id="m-pass" name="password" type="password" autocomplete="off" placeholder="{{ '•••• guardada — déjala vacía para no cambiarla' if mail.has_password else 'pégala aquí' }}"{% if not mail.has_password %} required{% endif %}></div>
+    <div class="field"><label for="m-name">Nombre del remitente</label><input class="input" id="m-name" name="from_name" value="{{ mail.from_name }}" placeholder="Keizo"></div>
+    <input type="hidden" name="host" value="smtp.gmail.com">
+    <input type="hidden" name="port" value="465">
+    <button class="btn btn-sm" type="submit">{{ icon("mail", 16) }} Guardar correo</button>
+  </form>
+  {% endif %}
+
+  {% if mail.enabled %}
+  <div class="mail-actions">
+    <form method="post" action="/admin/correo/prueba"><button class="btn btn-glass btn-sm" type="submit">Enviar prueba</button></form>
+    {% if not mail.from_env %}<form method="post" action="/admin/correo/quitar"><button class="btn btn-glass btn-sm" type="submit">Quitar</button></form>{% endif %}
+  </div>
+  {% endif %}
+</section>
+
 <div class="alert alert-info" role="note">{{ icon("user", 18) }}<span><strong>Solo personas reales.</strong> Una visita cuenta únicamente cuando un navegador real la confirma. No cuentan los robots, las pruebas automáticas ni tus propias visitas desde este dispositivo.</span></div>
 
 <div class="list-head mt-4"><h2>Personas</h2></div>

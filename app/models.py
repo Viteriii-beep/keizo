@@ -256,3 +256,15 @@ class WebhookEvent(Base):
     id: Mapped[str] = mapped_column(String(100), primary_key=True)  # svix-id (Recurrente) o id del evento (PayPal)
     event_type: Mapped[str] = mapped_column(String(60))
     received_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+# --------------------------------------------------------- Ajustes del sistema
+class AppSetting(Base):
+    """Ajustes que el dueño configura dentro de Keizo (p. ej. el correo SMTP), guardados en la base para
+    sobrevivir a los reinicios de Render sin ponerlos en variables de entorno ni en el código (repo público)."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

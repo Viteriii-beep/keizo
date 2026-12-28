@@ -19,7 +19,7 @@ from ..deps import CurrentUser, DbSession
 from ..models import Scan, Site
 from ..scanner import run_deep_scan, run_quick_scan
 from ..scanner.net import TargetError, normalize_domain
-from ..services import analytics, scans
+from ..services import analytics, mailer, scans
 from ..services.protection import badge_svg, blocked_count
 from ..services.verification import (
     DNS_LABEL,
@@ -247,7 +247,7 @@ async def page_view(request: Request) -> Response:
 
 @router.get("/health")
 def health() -> dict[str, object]:
-    return {"ok": True, "version": __version__, "mail": settings.mail_enabled}
+    return {"ok": True, "version": __version__, "mail": mailer.available()}
 
 
 @router.get("/robots.txt", include_in_schema=False)

@@ -8,6 +8,7 @@
 {% set down = watch and watch.status == "down" and not watch.confirming %}
 <a class="back" href="/panel">{{ icon("chevron", 16) }} Mis sitios</a>
 {% include "partials/plan_banner.html" %}
+{% include "partials/correo.html" %}
 <div class="page-head fade-up">
   <div>
     <h1>{{ site.domain }}</h1>
@@ -26,8 +27,6 @@
 </div>
 
 {% include "partials/live.html" %}
-
-{% include "partials/correo.html" %}
 
 {% if watch %}
 <section class="glass card watch mt-4 fade-up" aria-labelledby="watch-title">
