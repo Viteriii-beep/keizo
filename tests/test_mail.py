@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -74,7 +75,7 @@ def test_smtp_does_not_count_on_free_render(monkeypatch):
     assert not mail_config.smtp_ready()
 
 
-def test_client_verifies_with_pin_and_gets_alerts(verified_site, user_client, google):
+def test_client_verifies_with_pin_and_gets_alerts(verified_site, user_client, google, monkeypatch):
     site_id, _ = verified_site
     page = f"/panel/sitios/{site_id}"
     assert "Avisos por correo" not in user_client.get(page).text
@@ -83,6 +84,15 @@ def test_client_verifies_with_pin_and_gets_alerts(verified_site, user_client, go
 
     done = user_client.post("/panel/correo/verificar", data={"site": site_id})
     assert "Verificar y conectar" in done.text
+    first = re.search(r"\b(\d{6})\b", google["sent"][-1]["text"]).group(1)
+    assert "Reenviar PIN" in done.text
+    count = len(google["sent"])
+    assert "Espera unos segundos" in user_client.post("/panel/correo/reenviar", data={"site": site_id}).text
+    assert len(google["sent"]) == count  # demasiado pronto: no sale otro correo
+    monkeypatch.setattr(email_alerts, "RESEND_AFTER", timedelta(0))
+    monkeypatch.setattr(email_alerts, "_code", lambda: "123123" if first != "123123" else "321321")
+    assert "PIN nuevo" in user_client.post("/panel/correo/reenviar", data={"site": site_id}).text
+    assert "no es correcto" in user_client.post("/panel/correo/confirmar", data={"site": site_id, "code": first}).text
     code = re.search(r"\b(\d{6})\b", google["sent"][-1]["text"]).group(1)
     email = google["sent"][-1]["to"]
     wrong = "000000" if code != "000000" else "111111"

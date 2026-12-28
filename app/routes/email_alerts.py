@@ -57,6 +57,22 @@ def verify(request: Request, db: DbSession, user: RequiredUser, site: SiteForm) 
     return _back(db, user, site, correo="enviado")
 
 
+@router.post("/reenviar")
+def resend(request: Request, db: DbSession, user: RequiredUser, site: SiteForm) -> RedirectResponse:
+    """Manda un PIN nuevo al mismo correo que se está verificando (el anterior deja de servir)."""
+    if not user.email_alert_pending:
+        return _back(db, user, site)
+    if not limiter.allow(f"mail-code:{user.id}", limit=5, window_seconds=600) or not limiter.allow(
+        f"mail-code-ip:{client_ip(request)}", limit=15, window_seconds=3600
+    ):
+        return _back(db, user, site, correo_error="muchos")
+    try:
+        email_alerts.start(db, user, user.email_alert_pending)
+    except email_alerts.EmailAlertError as exc:
+        return _back(db, user, site, correo_error=str(exc) if exc.args else "no_disponible")
+    return _back(db, user, site, correo="reenviado")
+
+
 @router.post("/confirmar")
 def confirm(db: DbSession, user: RequiredUser, tasks: BackgroundTasks, site: SiteForm, code: TextForm = "") -> RedirectResponse:
     try:

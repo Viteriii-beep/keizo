@@ -1311,6 +1311,13 @@ tbody tr { border-top: 1px solid var(--border); }
 .mail-change > summary::-webkit-details-marker { display: none; }
 .mail-change[open] > summary { margin-bottom: 10px; }
 .mail-text.muted { color: var(--text-2); }
+/* La tarjeta del cliente: separada de sus vecinas, con el azul de Keizo y los datos en un panel interior. */
+.mail-client { margin: 20px 0; border-color: rgba(56, 189, 248, 0.28);
+  background: linear-gradient(120deg, rgba(10, 132, 255, 0.13), rgba(22, 22, 28, 0.66) 55%); }
+.mail-client .mail-row { padding: 14px 14px 14px 18px; border-radius: 16px; background: rgba(0, 0, 0, 0.26); border: 1px solid var(--border); }
+.mail-client .mail-change > summary { padding: 2px 0; }
+.mail-client .mail-change > summary::after { content: " ›"; }
+.mail-client .mail-change > summary:hover { color: var(--text); }
 .mail-card.is-closing { height: 0 !important; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; border-width: 0; opacity: 0; overflow: hidden;
   transition: height 0.45s var(--ease), margin 0.45s var(--ease), padding 0.45s var(--ease), opacity 0.35s var(--ease); }
 .mail-foot { margin: 28px 0 0; text-align: center; }

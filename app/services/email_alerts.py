@@ -242,6 +242,7 @@ def mask(email: str | None) -> str:
 
 NOTICES = {
     "enviado": ("info", "Te enviamos un código a ese correo. Escríbelo aquí."),
+    "reenviado": ("info", "Te enviamos un PIN nuevo. Usa el último que te llegó: el anterior ya no sirve."),
     "conectado": ("ok", "¡Listo! Tus avisos llegarán a este correo."),
     "pausado": ("info", "Avisos por correo en pausa."),
     "reanudado": ("ok", "Avisos por correo reanudados."),

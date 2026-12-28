@@ -3,13 +3,13 @@
 {% from "partials/ui.html" import icon %}
 {% if correo.enabled and correo.celebrate %}
 {# Recién conectado: el mensaje se ve unos segundos y la tarjeta se cierra sola (app.js). #}
-<section class="glass card mail-card mt-4" id="correo" data-mail-done role="status">
+<section class="glass card mail-card mail-client" id="correo" data-mail-done role="status">
   <p class="mail-note is-ok">{{ correo.notice }}</p>
 </section>
 {% elif correo.enabled and correo.visible %}
-<section class="glass card mail-card mt-4 fade-up" id="correo" aria-labelledby="mail-title">
+<section class="glass card mail-card mail-client fade-up" id="correo" aria-labelledby="mail-title">
   <div class="mail-head">
-    <span class="mail-app" aria-hidden="true">{{ icon("mail", 22, 2) }}</span>
+    <span class="tile tile-gradient tile-lg" aria-hidden="true">{{ icon("mail", 22, 2) }}</span>
     <div class="row-body">
       <h2 class="card-title" id="mail-title">Avisos por correo</h2>
       <p class="footnote">Te enviamos un informe por correo si atacan tu web o si se cae, y cuando todo vuelve a la normalidad.</p>
@@ -30,10 +30,16 @@
     </div>
     <p class="footnote">¿No lo ves? Míralo en Spam y toca <strong>«No es spam»</strong>: así tus avisos llegarán a tu bandeja principal.</p>
   </form>
-  <form method="post" action="/panel/correo/cambiar" class="mail-inline">
-    <input type="hidden" name="site" value="{{ site.id }}">
-    <button class="btn btn-glass btn-sm" type="submit">Cancelar</button>
-  </form>
+  <div class="mail-actions">
+    <form method="post" action="/panel/correo/reenviar" data-loading="Enviando…">
+      <input type="hidden" name="site" value="{{ site.id }}">
+      <button class="btn btn-glass btn-sm" type="submit" data-countdown="{{ correo.resend_in }}" data-countdown-text="Reenviar PIN en {t}">Reenviar PIN</button>
+    </form>
+    <form method="post" action="/panel/correo/cambiar">
+      <input type="hidden" name="site" value="{{ site.id }}">
+      <button class="btn btn-glass btn-sm" type="submit">Cancelar</button>
+    </form>
+  </div>
 
   {% elif correo.state in ("on", "paused") %}
   <div class="mail-row">
