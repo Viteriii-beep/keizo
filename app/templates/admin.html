@@ -1,9 +1,8 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, kpi, meter, bar_chart, copy_block %}
+{% from "partials/ui.html" import icon, copy_block %}
 {% block title %}Métricas · {{ app_name }}{% endblock %}
 {% block track %}off{% endblock %}
 {% block content %}
-{% set c = d.cards %}
 <div class="page-head fade-up">
   <div>
     <span class="eyebrow"><span class="eyebrow-dot">{{ icon("pulse", 12, 2.6) }}</span>Actualizado {{ d.generated_at.strftime("%d/%m/%Y %H:%M") }} UTC</span>
@@ -54,74 +53,43 @@
   {% endif %}
 </section>
 
-<div class="alert alert-info" role="note">{{ icon("user", 18) }}<span><strong>Solo personas reales.</strong> Una visita cuenta únicamente cuando un navegador real la confirma. No cuentan los robots, las pruebas automáticas ni tus propias visitas desde este dispositivo.</span></div>
-
-<div class="list-head mt-4"><h2>Personas</h2></div>
-<section class="kpis">
-  {{ kpi("Visitantes hoy", c.visitors_today|miles, c.visitors_week|miles ~ " en 7 días · " ~ c.visitors_total|miles ~ " en total", "blue", "user", c.visitors_today) }}
-  {{ kpi("Análisis hoy", c.scans_today|miles, c.scans_week|miles ~ " en 7 días · " ~ c.scans_total|miles ~ " en total", "sky", "search", c.scans_today) }}
-  {{ kpi("Cuentas creadas", c.users_total|miles, c.sites_total|miles ~ " sitios agregados", "green", "user", c.users_total) }}
-  {{ kpi("Nota promedio", c.avg_score if c.avg_score is not none else "—", "de las webs analizadas", "", "chart") }}
+{# Presentar Keizo a Google: la etiqueta de Search Console se guarda aquí y sale en la portada. #}
+<section class="glass card mail-card mt-4 fade-up" id="google" aria-labelledby="google-title">
+  <div class="mail-head">
+    <span class="mail-app" aria-hidden="true">{{ icon("search", 22, 2) }}</span>
+    <div class="row-body">
+      <h2 class="card-title" id="google-title">Aparecer en Google</h2>
+      <p class="footnote">Presenta {{ app_name }} a Google para que salga en las búsquedas.</p>
+    </div>
+    {% if google.code %}<span class="pill pill-green">Etiqueta puesta</span>{% else %}<span class="pill pill-gray">Pendiente</span>{% endif %}
+  </div>
+  {% if google.notice == "error" %}<p class="mail-note is-error" role="alert">Eso no parece la etiqueta de Google. Copia la que empieza con &lt;meta name="google-site-verification".</p>
+  {% elif google.notice == "listo" %}<p class="mail-note is-ok">Etiqueta puesta en tu página. Vuelve a Google y toca «Verificar».</p>{% endif %}
+  <ol class="mail-steps">
+    <li>Abre <a href="https://search.google.com/search-console/welcome" target="_blank" rel="noopener">Search Console</a> y, en <strong>Prefijo de la URL</strong>, escribe <strong>{{ public_url }}/</strong></li>
+    <li>Elige <strong>Etiqueta HTML</strong>, cópiala, pégala aquí y guarda. Después toca <strong>Verificar</strong> en Google.</li>
+    <li>En <strong>Sitemaps</strong>, escribe <strong>sitemap.xml</strong> y envíalo.</li>
+    <li>Arriba, en <strong>Inspeccionar URL</strong>, pon {{ public_url }}/ y toca <strong>Solicitar indexación</strong>.</li>
+  </ol>
+  <form class="mail-form" method="post" action="/admin/google">
+    <label class="footnote" for="g-code">Etiqueta de Google</label>
+    <div class="mail-form-row">
+      <input id="g-code" name="code" type="text" autocomplete="off" spellcheck="false" maxlength="400" placeholder='&lt;meta name="google-site-verification" content="…"&gt;' required>
+      <button class="btn btn-sm" type="submit">{{ "Cambiar" if google.code else "Guardar" }}</button>
+    </div>
+  </form>
 </section>
 
-<div class="list-head mt-4"><h2>Ingresos</h2><span class="footnote">Pagos confirmados por {{ payment_provider_name() }}</span></div>
-<section class="kpis">
-  {{ kpi("Suscriptores Pro", c.pro_users|miles, "con el plan activo", "green", "seal", c.pro_users) }}
-  {{ kpi("Ingresos del mes", "$" ~ "%.2f"|format(c.revenue_month_cents / 100), "USD · últimos 30 días", "blue", "card") }}
-  {{ kpi("Ingresos totales", "$" ~ "%.2f"|format(c.revenue_total_cents / 100), "USD desde el inicio", "sky", "chart") }}
-  {{ kpi("En prueba gratis", c.trial_users|miles, c.payments_total|miles ~ " pagos recibidos", "", "clock", c.trial_users) }}
-</section>
-
-<div class="list-head mt-4"><h2>Protección</h2></div>
-<section class="kpis">
-  {{ kpi("Sitios protegidos", c.sites_protected|miles, "agente activo en 24 h", "green", "shield-check", c.sites_protected) }}
-  {{ kpi("Sitios verificados", c.sites_verified|miles, c.deep_total|miles ~ " análisis profundos", "blue", "check", c.sites_verified) }}
-  {{ kpi("Ataques bloqueados", c.attacks_total|miles, "en todos los sitios", "red", "ban", c.attacks_total) }}
-  {{ kpi("Análisis profundos", c.deep_total|miles, "con dominio verificado", "sky", "lock", c.deep_total) }}
-</section>
-
-<div class="grid-2 mt-4">
-  <section data-reveal>
-    <div class="list-head"><h2>Embudo</h2><span class="footnote">Últimos 30 días</span></div>
-    <ul class="glass list plain">
-      {% for step in d.funnel %}
-      <li><div class="row"><div class="row-body"><div class="row-title">{{ step.label }}</div>{{ meter(step.pct, "f" ~ loop.index) }}</div><span class="row-value">{{ step.value|miles }}</span></div></li>
-      {% endfor %}
-    </ul>
-    <p class="footnote mt-2">Donde la barra cae mucho, ahí está lo que más conviene mejorar.</p>
-  </section>
-  <section class="glass card" data-reveal data-delay="100">
-    <div class="list-head"><h2>Últimos 14 días</h2></div>
-    <div class="legend"><span><span class="legend-swatch swatch-blue"></span>Visitantes</span><span><span class="legend-swatch swatch-sky"></span>Análisis</span></div>
-    {{ bar_chart(d.daily, d.daily_max, "visitors", "scans", "Visitantes y análisis por día", "adm") }}
-  </section>
+{# Empezar de 0 no borra nada: solo cambia desde cuándo se cuenta. #}
+<div class="metrics-bar mt-4">
+  <span class="pill pill-green"><span class="status-dot live"></span> <span data-live-clock>En vivo</span></span>
+  <span class="footnote">{% if d.since %}Contando desde que empezaste de 0, {{ d.since|hace }}.{% else %}Contando todo el historial.{% endif %}</span>
+  <div class="mail-actions">
+    {% if d.since %}<form method="post" action="/admin/metricas/todo"><button class="btn btn-glass btn-sm" type="submit">Ver todo el historial</button></form>{% endif %}
+    <form method="post" action="/admin/metricas/cero"><button class="btn btn-glass btn-sm" type="submit">Empezar de 0</button></form>
+  </div>
 </div>
-
-<div class="grid-2 mt-4">
-  <section data-reveal>
-    <div class="list-head"><h2>Problemas más comunes</h2></div>
-    <ul class="glass list plain">
-      {% for p in d.top_problems %}
-      <li><div class="row"><div class="row-body"><div class="row-title">{{ p.title }}</div></div><span class="row-value">{{ p.count|miles }} webs</span></div></li>
-      {% else %}
-      <li><div class="row"><div class="row-body muted">Todavía no hay análisis de personas reales.</div></div></li>
-      {% endfor %}
-    </ul>
-  </section>
-  <section data-reveal data-delay="100">
-    <div class="list-head"><h2>Últimos análisis</h2></div>
-    <ul class="glass list plain">
-      {% for s in d.recent %}
-      <li>
-        {% if s.kind == "quick" %}<a class="row" href="/r/{{ s.id }}">{% else %}<div class="row">{% endif %}
-          <div class="row-body"><div class="row-title">{{ s.domain }}</div><div class="row-subtitle">{{ "Profundo" if s.kind == "deep" else "Rápido" }} · {{ s.created_at.strftime("%d/%m %H:%M") }}</div></div>
-          <span class="pill pill-{{ {'A': 'green', 'B': 'blue', 'C': 'orange', 'D': 'orange', 'F': 'red'}[s.grade] }}">{{ s.grade }} · {{ s.score }}</span>
-        {% if s.kind == "quick" %}</a>{% else %}</div>{% endif %}
-      </li>
-      {% else %}
-      <li><div class="row"><div class="row-body muted">Todavía no hay análisis de personas reales.</div></div></li>
-      {% endfor %}
-    </ul>
-  </section>
+<div class="mt-4" id="metricas" data-live-metrics="/admin/metricas">
+{% include "partials/metrics.html" %}
 </div>
 {% endblock %}

@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
+  {% if google_code %}<meta name="google-site-verification" content="{{ google_code }}">
+  {% endif %}<meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#050507">
   <title>{% block title %}{{ app_name }} · Tu web, protegida{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ app_name }} analiza gratis la seguridad de tu web y la protege en tiempo real contra ataques, robots y fuerza bruta.{% endblock %}">

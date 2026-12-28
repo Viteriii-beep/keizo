@@ -19,8 +19,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from ..config import settings
+from ..db import utcnow
 from ..deps import DbSession
-from ..services import email_templates, mail_config, mailer, wa_link
+from ..services import email_templates, mail_config, mailer, owner, wa_link
 from ..services.accounts import normalize_email
 from ..services.metrics import dashboard
 from ..web import STAFF_COOKIE, client_ip, limiter, render
@@ -120,7 +121,13 @@ def _mail_state(db: DbSession, notice: str = "", error: str = "", url: str = "",
 
 
 def _admin_page(request: Request, db: DbSession, mail: dict[str, object]) -> HTMLResponse:
-    response = render(request, "admin.html", d=dashboard(db), mail=mail)
+    response = render(
+        request,
+        "admin.html",
+        d=dashboard(db, base=owner.metrics_since(db)),
+        mail=mail,
+        google={"code": owner.google_code(db), "notice": request.query_params.get("google", "")},
+    )
     # Marca este navegador como del equipo: sus visitas no cuentan en las métricas.
     response.set_cookie(STAFF_COOKIE, "1", max_age=365 * 24 * 3600, httponly=True, samesite="lax", secure=settings.secure_cookies)
     response.headers["Cache-Control"] = "no-store"
@@ -157,6 +164,41 @@ def admin_logout() -> RedirectResponse:
     response.delete_cookie(ADMIN_COOKIE, path="/admin")
     response.delete_cookie(ADMIN_COOKIE, path="/")  # por si quedó una sesión de la versión anterior
     return response
+
+
+# ------------------------------------------- Métricas en vivo, empezar de 0 y Google
+@router.get("/admin/metricas", response_model=None)
+def live_metrics(request: Request, db: DbSession, credentials: Credentials) -> Response:
+    """Solo las cifras: la página las pide sola cada pocos segundos."""
+    if not _authorized(request, credentials):
+        return Response(status_code=401)
+    response = render(request, "partials/metrics.html", d=dashboard(db, base=owner.metrics_since(db)))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post("/admin/metricas/cero")
+def metrics_from_zero(request: Request, db: DbSession, credentials: Credentials) -> RedirectResponse:
+    """El panel vuelve a contar desde ahora. No borra nada: «Ver todo el historial» lo trae de vuelta."""
+    if _authorized(request, credentials):
+        owner.set_metrics_since(db, utcnow())
+    return RedirectResponse("/admin#metricas", status_code=303)
+
+
+@router.post("/admin/metricas/todo")
+def metrics_all(request: Request, db: DbSession, credentials: Credentials) -> RedirectResponse:
+    if _authorized(request, credentials):
+        owner.set_metrics_since(db, None)
+    return RedirectResponse("/admin#metricas", status_code=303)
+
+
+@router.post("/admin/google")
+def google_tag(request: Request, db: DbSession, credentials: Credentials, code: TextForm = "") -> RedirectResponse:
+    """Guarda la etiqueta de verificación de Search Console; la portada la muestra al instante."""
+    if not _authorized(request, credentials):
+        return RedirectResponse("/admin", status_code=303)
+    result = "listo" if owner.save_google_code(db, code) else "error"
+    return RedirectResponse(f"/admin?google={result}#google", status_code=303)
 
 
 # ------------------------------------------- WhatsApp de Keizo (vinculado por QR)

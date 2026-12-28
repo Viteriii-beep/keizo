@@ -432,6 +432,34 @@
     });
   }
 
+  // 4k) Panel del dueño: las cifras se actualizan solas mientras la pestaña está a la vista.
+  var metrics = document.querySelector("[data-live-metrics]");
+  if (metrics) {
+    var clock = document.querySelector("[data-live-clock]"), shown = "", busy = false;
+    var refresh = function () {
+      if (document.hidden || busy) return;
+      busy = true;
+      fetch(metrics.getAttribute("data-live-metrics"), { credentials: "same-origin", cache: "no-store" })
+        .then(function (r) {
+          if (r.status === 401) { location.reload(); throw new Error(); }  // la sesión venció: pide entrar otra vez
+          if (!r.ok) throw new Error();
+          return r.text();
+        })
+        .then(function (html) {
+          if (html !== shown) {
+            shown = html;
+            metrics.innerHTML = html;
+            metrics.querySelectorAll("[data-reveal]").forEach(function (el) { el.classList.add("is-visible"); });
+          }
+          if (clock) clock.textContent = "En vivo · " + new Date().toLocaleTimeString("es");
+        })
+        .catch(function () { if (clock) clock.textContent = "Reconectando…"; })
+        .then(function () { busy = false; });
+    };
+    setInterval(refresh, 10000);
+    document.addEventListener("visibilitychange", refresh);
+  }
+
   // 5) Botones de copiar.
   document.querySelectorAll("[data-copy]").forEach(function (button) {
     button.addEventListener("click", function () {

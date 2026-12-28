@@ -19,7 +19,7 @@ from ..deps import CurrentUser, DbSession
 from ..models import Scan, Site
 from ..scanner import run_deep_scan, run_quick_scan
 from ..scanner.net import TargetError, normalize_domain
-from ..services import analytics, mailer, scans
+from ..services import analytics, mailer, owner, scans
 from ..services.protection import badge_svg, blocked_count
 from ..services.verification import (
     DNS_LABEL,
@@ -38,8 +38,8 @@ DomainForm = Annotated[str, Form()]
 
 
 @router.get("/", response_class=HTMLResponse)
-def home(request: Request, user: CurrentUser) -> HTMLResponse:
-    return render(request, "index.html", user=user)
+def home(request: Request, db: DbSession, user: CurrentUser) -> HTMLResponse:
+    return render(request, "index.html", user=user, google_code=owner.google_code(db))
 
 
 @router.post("/scan", response_model=None)
