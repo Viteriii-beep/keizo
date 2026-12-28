@@ -66,5 +66,5 @@ def pause(db: DbSession, user: RequiredUser, site: SiteForm, paused: TextForm = 
 
 @router.post("/quitar")
 def remove(db: DbSession, user: RequiredUser, site: SiteForm) -> RedirectResponse:
-    email_alerts.disconnect(db, user)
-    return _back(db, user, site, correo="quitado")
+    email_alerts.reset_to_account(db, user)
+    return _back(db, user, site, correo="registro")

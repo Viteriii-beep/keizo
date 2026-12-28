@@ -1,56 +1,63 @@
-{# Tarjeta: el cliente conecta el correo que quiera para recibir informes y avisos. Variables: site, correo. #}
+{# Tarjeta: avisos por correo. Por defecto llegan al correo de registro; se puede cambiar o pausar. Variables: site, correo. #}
 {% from "partials/ui.html" import icon %}
-{% if correo.enabled or correo.state != "off" %}
 <section class="glass card mail-card mt-4 fade-up" id="correo" aria-labelledby="mail-title">
   <div class="mail-head">
     <span class="mail-app" aria-hidden="true">{{ icon("mail", 22, 2) }}</span>
     <div class="row-body">
       <h2 class="card-title" id="mail-title">Avisos por correo</h2>
-      <p class="footnote">Te enviamos un informe al correo que quieras si atacan tu web o si se cae, y cuando todo vuelve a la normalidad.</p>
+      <p class="footnote">Te enviamos un informe por correo si atacan tu web o si se cae, y cuando todo vuelve a la normalidad.</p>
     </div>
-    {% if correo.state == "paused" %}<span class="pill pill-orange">En pausa</span>
-    {% elif correo.state == "on" %}<span class="pill pill-green"><span class="status-dot live"></span> Activo</span>{% endif %}
+    {% if not correo.enabled %}<span class="pill">Activando…</span>
+    {% elif correo.state == "paused" %}<span class="pill pill-orange">En pausa</span>
+    {% else %}<span class="pill pill-green"><span class="status-dot live"></span> Activo</span>{% endif %}
   </div>
 
   {% if correo.notice %}<p class="mail-note is-{{ correo.tone }}">{{ correo.notice }}</p>{% endif %}
 
-  {% if correo.state in ("on", "paused") %}
-  <div class="mail-row">
-    <p class="mail-text">Conectado a <strong>{{ correo.email }}</strong>.</p>
-    <div class="mail-actions">
-      <form method="post" action="/panel/correo/pausar">
-        <input type="hidden" name="site" value="{{ site.id }}">
-        <input type="hidden" name="paused" value="{{ '0' if correo.state == 'paused' else '1' }}">
-        <button class="btn btn-glass btn-sm" type="submit">{{ "Reanudar avisos" if correo.state == "paused" else "Pausar avisos" }}</button>
-      </form>
-      <form method="post" action="/panel/correo/quitar">
-        <input type="hidden" name="site" value="{{ site.id }}">
-        <button class="btn btn-glass btn-sm" type="submit">Quitar</button>
-      </form>
-    </div>
-  </div>
+  {% if not correo.enabled %}
+  <p class="mail-text muted">Estamos activando los avisos por correo. En cuanto queden listos, te llegarán automáticamente a <strong>{{ correo.email }}</strong>.</p>
+
   {% elif correo.state == "code" %}
   <form class="mail-form" method="post" action="/panel/correo/confirmar" data-loading="Confirmando…">
     <input type="hidden" name="site" value="{{ site.id }}">
     <label class="footnote" for="mail-code">Escribe el código de 6 dígitos que enviamos a <strong>{{ correo.pending }}</strong> (revisa también la carpeta de Spam):</label>
     <div class="mail-form-row">
       <input id="mail-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456" required>
-      <button class="btn btn-sm" type="submit">Conectar</button>
+      <button class="btn btn-sm" type="submit">Usar este correo</button>
     </div>
   </form>
   <form method="post" action="/panel/correo/cambiar" class="mail-inline">
     <input type="hidden" name="site" value="{{ site.id }}">
-    <button class="btn btn-glass btn-sm" type="submit">Usar otro correo</button>
+    <button class="btn btn-glass btn-sm" type="submit">Cancelar</button>
   </form>
+
   {% else %}
-  <form class="mail-form" method="post" action="/panel/correo/conectar" data-loading="Enviando código…">
-    <input type="hidden" name="site" value="{{ site.id }}">
-    <label class="footnote" for="mail-email">¿A qué correo quieres que te avisemos?</label>
-    <div class="mail-form-row">
-      <input id="mail-email" name="email" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" required>
-      <button class="btn btn-sm" type="submit">Conectar correo</button>
+  <div class="mail-row">
+    <p class="mail-text">Te avisamos a <strong>{{ correo.email }}</strong>{% if correo.custom %} <span class="footnote">(lo cambiaste)</span>{% else %} <span class="footnote">(tu correo de registro)</span>{% endif %}.</p>
+    <div class="mail-actions">
+      <form method="post" action="/panel/correo/pausar">
+        <input type="hidden" name="site" value="{{ site.id }}">
+        <input type="hidden" name="paused" value="{{ '0' if correo.state == 'paused' else '1' }}">
+        <button class="btn btn-glass btn-sm" type="submit">{{ "Reanudar avisos" if correo.state == "paused" else "Pausar avisos" }}</button>
+      </form>
+      {% if correo.custom %}
+      <form method="post" action="/panel/correo/quitar">
+        <input type="hidden" name="site" value="{{ site.id }}">
+        <button class="btn btn-glass btn-sm" type="submit">Usar mi correo de registro</button>
+      </form>
+      {% endif %}
     </div>
-  </form>
+  </div>
+  <details class="mail-change">
+    <summary class="footnote">Cambiar el correo de avisos</summary>
+    <form class="mail-form" method="post" action="/panel/correo/conectar" data-loading="Enviando código…">
+      <input type="hidden" name="site" value="{{ site.id }}">
+      <label class="footnote" for="mail-email">¿A qué otro correo quieres que te avisemos? Le enviaremos un código para confirmarlo.</label>
+      <div class="mail-form-row">
+        <input id="mail-email" name="email" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" required>
+        <button class="btn btn-sm" type="submit">Enviar código</button>
+      </div>
+    </form>
+  </details>
   {% endif %}
 </section>
-{% endif %}

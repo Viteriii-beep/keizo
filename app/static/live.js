@@ -1179,8 +1179,8 @@
     if (defEls.bar) defEls.bar.style.transform = "scaleX(" + pct / 100 + ")";
 
     if (defEls.wa) {
-      defEls.wa.hidden = d.notified !== "sent"; // solo si el aviso de verdad salió a tu WhatsApp
-      setTextIf(defEls.wa, "Te avisamos por WhatsApp");
+      defEls.wa.hidden = d.notified !== "sent"; // solo si el aviso de verdad salió
+      setTextIf(defEls.wa, "Te avisamos por correo");
     }
 
     var others = Object.keys(foes).filter(function (ip) { return foes[ip] !== f && !foes[ip].gone; }).length;

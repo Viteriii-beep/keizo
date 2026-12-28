@@ -16,13 +16,9 @@
       <p class="footnote mt-1">Lo que pasa en {{ site.domain }} ahora mismo. Datos reales, al segundo.</p>
     </div>
     <div class="live-head-side">
-      {% if wa and wa.state in ("on", "paused") %}{% include "partials/whatsapp_pill.html" %}{% endif %}
       <time class="live-clock" data-live-clock aria-hidden="true">--:--:--</time>
     </div>
   </div>
-
-  {% if wa and wa.state not in ("on", "paused") %}{% include "partials/whatsapp.html" %}
-  {% elif wa and wa.celebrate %}{% include "partials/whatsapp_done.html" %}{% endif %}
 
   <div class="live-grid">
     <div class="live-stage" data-live-stage>

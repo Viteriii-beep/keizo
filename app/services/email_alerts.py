@@ -1,8 +1,10 @@
-"""Alertas por correo: el cliente conecta el correo que quiera y Keizo le envía ahí los informes y avisos.
+"""Alertas por correo: por defecto Keizo envía los avisos al correo con el que el cliente se registró.
 
-Para conectar, el cliente escribe su correo y Keizo le manda un código de 6 dígitos a ese buzón; al escribirlo
-queda confirmado (así nadie puede poner un correo ajeno). Después recibe los avisos de ataques y caídas por
-correo. Se envía con services/mailer.py (SMTP, p. ej. Gmail). Sin SMTP configurado, queda en modo prueba.
+Desde que se registra ya recibe los informes y alertas en su correo de la cuenta, sin conectar nada. Si
+prefiere recibirlos en otro correo (por ejemplo el de su equipo), puede cambiarlo: escribe el correo nuevo,
+Keizo le manda un código de 6 dígitos a ese buzón y, al escribirlo, los avisos pasan a ese correo. También
+puede pausarlos o volver a su correo de registro cuando quiera. Se envía con services/mailer.py (SMTP, p. ej.
+Gmail). Sin SMTP configurado, los avisos por correo quedan en espera.
 """
 
 from __future__ import annotations
@@ -22,7 +24,15 @@ from ..models import User
 from . import email_templates, mailer
 from .accounts import normalize_email
 
-_ACCENT = {"alert": email_templates.RED, "good": email_templates.GREEN, "info": email_templates.SKY}
+# Acento por gravedad: rojo (extrema), azul (media/verificación), verde (bien), ámbar (sospecha).
+_ACCENT = {
+    "critical": email_templates.RED,
+    "alert": email_templates.RED,
+    "medium": email_templates.BLUE,
+    "info": email_templates.BLUE,
+    "good": email_templates.GREEN,
+    "suspect": email_templates.AMBER,
+}
 
 logger = logging.getLogger("kaizo.email_alerts")
 
@@ -34,32 +44,39 @@ APP_NAME = "Keizo"
 
 
 class EmailAlertError(Exception):
-    """Un problema que se le muestra al usuario al conectar el correo."""
+    """Un problema que se le muestra al usuario al cambiar el correo de avisos."""
 
     def __init__(self, message: str, field: str = "") -> None:
         super().__init__(message)
         self.field = field
 
 
-def connected(user: User | None) -> bool:
-    """True si el cliente tiene un correo confirmado que recibe los avisos."""
+def effective_email(user: User | None) -> str | None:
+    """El correo donde llegan los avisos: el que el cliente cambió, o si no, el de su registro."""
+    if user is None:
+        return None
+    return user.email_alert or user.email
+
+
+def is_custom(user: User | None) -> bool:
+    """True si el cliente cambió el correo de avisos a uno distinto del de su registro (confirmado)."""
     return bool(user and user.email_alert and user.email_alert_verified_at)
 
 
 def active(user: User | None) -> bool:
-    """Conectado y sin pausar: los avisos salen por correo."""
-    return connected(user) and not (user and user.email_alert_paused)
+    """Los avisos por correo salen (hay a dónde enviarlos y no están en pausa, y el correo está disponible)."""
+    return bool(mailer.available() and effective_email(user) and not (user and user.email_alert_paused))
 
 
 def card_state(user: User, now: datetime | None = None) -> str:
-    """on / paused (conectado) · code (esperando el código) · off."""
+    """paused (en pausa) · code (esperando el código de un correo nuevo) · on (avisos activos; por defecto)."""
     now = now or utcnow()
-    if connected(user):
-        return "paused" if user.email_alert_paused else "on"
     expires = user.email_alert_code_expires_at
     if user.email_alert_pending and expires is not None and expires > now:
         return "code"
-    return "off"
+    if user.email_alert_paused:
+        return "paused"
+    return "on"
 
 
 def _code() -> str:
@@ -70,26 +87,26 @@ def _code_hash(user_id: int, email: str, code: str) -> str:
     return hashlib.sha256(f"kaizo-mail|{user_id}|{email}|{code}".encode()).hexdigest()
 
 
-CODE_SUBJECT = "Tu código para conectar el correo a Keizo"
+CODE_SUBJECT = "Tu código para cambiar el correo de avisos de Keizo"
 CODE_BODY = (
     "Hola,\n\n"
-    "Tu código para conectar este correo a {app} es:\n\n"
+    "Tu código para recibir los avisos de {app} en este correo es:\n\n"
     "    {code}\n\n"
-    "Escríbelo en la página para empezar a recibir los avisos de seguridad de tu web.\n"
+    "Escríbelo en la página para que tus avisos de seguridad lleguen aquí.\n"
     "Vence en {minutes} minutos. Si no lo pediste, ignora este mensaje.\n\n"
     "— {app}"
 )
-WELCOME_SUBJECT = "Correo conectado a Keizo ✓"
+WELCOME_SUBJECT = "Listo: tus avisos de Keizo llegarán aquí ✓"
 WELCOME_BODY = (
-    "¡Listo! Este correo quedó conectado a {app}.\n\n"
-    "Aquí te avisaremos al instante si atacan tu web o si se cae, y cuando todo vuelve a la normalidad.\n"
-    "Puedes pausar o quitar los avisos cuando quieras desde tu panel.\n\n"
+    "¡Listo! A partir de ahora {app} te enviará los avisos de seguridad de tu web a este correo.\n\n"
+    "Te avisaremos al instante si atacan tu web o si se cae, y cuando todo vuelve a la normalidad.\n"
+    "Puedes pausarlos o volver a tu correo de registro cuando quieras desde tu panel.\n\n"
     "— {app}"
 )
 
 
 def start(db: Session, user: User, email: str, now: datetime | None = None) -> str:
-    """Envía un código al correo que el cliente quiere conectar. Devuelve el correo normalizado."""
+    """Envía un código al correo nuevo que el cliente quiere usar para los avisos. Devuelve el correo normalizado."""
     now = now or utcnow()
     try:
         to = normalize_email(email)
@@ -104,11 +121,11 @@ def start(db: Session, user: User, email: str, now: datetime | None = None) -> s
     minutes = int(CODE_TTL.total_seconds() // 60)
     body = CODE_BODY.format(app=APP_NAME, code=code, minutes=minutes)
     inner = (
-        email_templates.paragraphs("Usa este código para conectar tu correo a Keizo y empezar a recibir los avisos de seguridad de tu web:")
+        email_templates.paragraphs("Usa este código para que tus avisos de seguridad de Keizo lleguen a este correo:")
         + email_templates.code_box(code)
         + email_templates.paragraphs(f"Vence en {minutes} minutos. Si no lo pediste, ignora este mensaje.")
     )
-    html_body = email_templates.shell("Tu código de conexión", "Tu código para conectar el correo a Keizo", inner)
+    html_body = email_templates.shell("Tu código de verificación", "Tu código para recibir los avisos de Keizo aquí", inner, badge="Verificación")
     sent, error = mailer.send(to, CODE_SUBJECT, body, html=html_body)
     if not sent:
         logger.warning("Correo: no se pudo enviar el código a %s (%s)", to, error)
@@ -144,12 +161,12 @@ def confirm(db: Session, user: User, code: str, now: datetime | None = None) -> 
     db.commit()
     welcome = WELCOME_BODY.format(app=APP_NAME)
     inner = email_templates.paragraphs(welcome)
-    html_body = email_templates.shell("Correo conectado", "Tu correo quedó conectado a Keizo", inner, email_templates.GREEN)
+    html_body = email_templates.shell("Tus avisos llegarán aquí", "Tus avisos de Keizo llegarán a este correo", inner, email_templates.GREEN, badge="Conectado")
     mailer.send(user.email_alert, WELCOME_SUBJECT, welcome, html=html_body)
 
 
 def cancel(db: Session, user: User) -> None:
-    """Deja de esperar el código (vuelve a pedir el correo)."""
+    """Deja de esperar el código (cancela el cambio de correo en curso)."""
     user.email_alert_pending = None
     user.email_alert_code_hash = None
     user.email_alert_code_expires_at = None
@@ -157,26 +174,40 @@ def cancel(db: Session, user: User) -> None:
     db.commit()
 
 
-def disconnect(db: Session, user: User) -> None:
+def reset_to_account(db: Session, user: User) -> None:
+    """Vuelve al correo de registro: quita el correo personalizado y cualquier cambio en curso."""
     user.email_alert = None
     user.email_alert_verified_at = None
-    user.email_alert_paused = None
+    user.email_alert_paused = False
     cancel(db, user)
 
 
+# Alias histórico (la ruta /quitar lo usa): hoy significa "volver al correo de registro".
+disconnect = reset_to_account
+
+
 def set_paused(db: Session, user: User, paused: bool) -> None:
-    if connected(user):
-        user.email_alert_paused = paused
-        db.commit()
+    user.email_alert_paused = paused
+    db.commit()
 
 
-def send_alert(user: User, subject: str, text: str, level: str = "info", cta_url: str | None = None, cta_text: str = "Ver en vivo") -> bool:
-    """Envía un aviso con la marca Keizo al correo conectado (si está activo). Devuelve si salió.
+def send_alert(
+    user: User,
+    subject: str,
+    text: str,
+    level: str = "info",
+    cta_url: str | None = None,
+    cta_text: str = "Ver en vivo",
+    badge: str | None = None,
+) -> bool:
+    """Envía un aviso con la marca Keizo al correo de avisos (si está activo). Devuelve si salió.
 
-    level: "alert" (rojo), "good" (verde) o "info" (sky). cta_url: enlace para el botón (p. ej. el Centro en vivo)."""
-    if not active(user) or not user.email_alert:
+    level: "critical"/"alert" (rojo), "medium"/"info" (azul), "good" (verde), "suspect" (ámbar).
+    cta_url: enlace para el botón (p. ej. el Centro en vivo). badge: etiqueta de estado arriba del título."""
+    to = effective_email(user)
+    if not active(user) or not to:
         return False
-    accent = _ACCENT.get(level, email_templates.SKY)
+    accent = _ACCENT.get(level, email_templates.BLUE)
     body_text = text
     if cta_url:  # si hay botón, quitamos la línea "Mírala en vivo: …" para no repetir el enlace
         kept = [ln for ln in text.splitlines() if not ln.strip().lower().startswith("mírala en vivo")]
@@ -184,8 +215,8 @@ def send_alert(user: User, subject: str, text: str, level: str = "info", cta_url
     inner = email_templates.paragraphs(body_text)
     if cta_url:
         inner += email_templates.button(cta_text, cta_url, accent)
-    html_body = email_templates.shell(subject, subject, inner, accent)
-    sent, _ = mailer.send(user.email_alert, subject, text, html=html_body)
+    html_body = email_templates.shell(subject, subject, inner, accent, badge=badge)
+    sent, _ = mailer.send(to, subject, text, html=html_body)
     return sent
 
 
@@ -199,11 +230,11 @@ def mask(email: str | None) -> str:
 
 
 NOTICES = {
-    "enviado": ("info", "Te enviamos un código a tu correo. Revísalo (mira también Spam) y escríbelo aquí."),
-    "conectado": ("ok", "¡Correo conectado! Aquí recibirás los avisos de tu web."),
+    "enviado": ("info", "Te enviamos un código a ese correo. Revísalo (mira también Spam) y escríbelo aquí."),
+    "conectado": ("ok", "¡Listo! Tus avisos llegarán a este correo."),
     "pausado": ("info", "Avisos por correo en pausa."),
     "reanudado": ("ok", "Avisos por correo reanudados."),
-    "quitado": ("info", "Quitamos tu correo. Puedes conectarlo de nuevo cuando quieras."),
+    "registro": ("info", "Tus avisos vuelven a tu correo de registro."),
 }
 ERRORS = {
     "no_disponible": "El correo aún no está disponible. Inténtalo más tarde.",
@@ -225,7 +256,8 @@ def card_data(user: User, notice: str = "", error: str = "", now: datetime | Non
     return {
         "state": state,
         "enabled": mailer.available(),
-        "email": mask(user.email_alert),
+        "email": mask(effective_email(user)),
+        "custom": is_custom(user),
         "pending": mask(user.email_alert_pending),
         "resend_in": resend_in,
         "code_minutes": int(CODE_TTL.total_seconds() // 60),
