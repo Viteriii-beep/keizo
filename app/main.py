@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from urllib.parse import quote
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -16,7 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from .config import settings
-from .db import SessionLocal, init_db, utcnow
+from .db import SessionLocal, init_db
 from .deps import LoginRequiredError
 from .middleware import security_middleware
 from .routes import account, admin, agent_api, billing, dashboard, public, whatsapp
@@ -57,40 +59,43 @@ async def _paypal_renewals() -> None:
 
 
 MONITOR_TICK = 30  # segundos; cada sitio se revisa cada 5 min, o cada ~30 s si su dueño mira el Centro en vivo
-PRUNE_EVERY = 120  # rondas (~1 h)
 
 
 async def _watch_sites() -> None:
     """Vigilancia 24/7 de todas las webs conectadas."""
-    rounds = 0
     while True:
         try:
-            await run_in_threadpool(monitor.run_due, SessionLocal, allow_private=settings.allow_private_targets)
-            if rounds % PRUNE_EVERY == 0:
-                with SessionLocal() as db:
-                    await run_in_threadpool(monitor.prune, db, utcnow())
+            await run_in_threadpool(monitor.watcher.run_round, SessionLocal, allow_private=settings.allow_private_targets)
         except Exception:  # la vigilancia nunca debe tumbar el servidor
             logging.getLogger("kaizo.monitor").exception("Falló una ronda de vigilancia")
-        rounds += 1
         await asyncio.sleep(MONITOR_TICK)
 
 
 WHATSAPP_TICK = 15  # segundos: cada cuánto se revisa si un atacante avisado ya se rindió
 
 
-def _whatsapp_tick() -> None:
-    with SessionLocal() as db:
-        whatsapp_alerts.follow_up(db)
-
-
 async def _whatsapp_follow_ups() -> None:
     """Envía "Amenaza neutralizada" cuando el atacante de un combate avisado deja de intentar."""
     while True:
         try:
-            await run_in_threadpool(_whatsapp_tick)
+            await run_in_threadpool(whatsapp_alerts.follow_open_fights)
         except Exception:  # un aviso nunca debe tumbar el servidor
             logging.getLogger("kaizo.whatsapp").exception("Falló la revisión de avisos de WhatsApp")
         await asyncio.sleep(WHATSAPP_TICK)
+
+
+STAY_AWAKE_EVERY = 10 * 60  # segundos: Render duerme los servicios gratuitos tras 15 min sin visitas
+
+
+async def _stay_awake() -> None:
+    """Dormido no se vigila nada: en Render, Keizo visita su propia dirección pública (/health no usa la base)."""
+    async with httpx.AsyncClient(timeout=30, headers={"User-Agent": "Keizo-keepalive"}) as client:
+        while True:
+            await asyncio.sleep(STAY_AWAKE_EVERY)
+            try:
+                await client.get(f"{settings.public_url}/health")
+            except httpx.HTTPError as exc:
+                logging.getLogger("kaizo").warning("No se pudo visitar la propia dirección: %s", type(exc).__name__)
 
 
 @asynccontextmanager
@@ -101,6 +106,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         tasks.append(asyncio.create_task(_paypal_renewals()))
     if settings.monitor_enabled:
         tasks.append(asyncio.create_task(_watch_sites()))
+    if os.getenv("RENDER"):
+        tasks.append(asyncio.create_task(_stay_awake()))
     if settings.whatsapp_link_enabled and not settings.whatsapp_live:
         wa_link.restore_session()  # recupera la sesión guardada en la base si el disco se borró al reiniciar
         if wa_link.has_session():
@@ -110,6 +117,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
+    try:
+        await run_in_threadpool(monitor.watcher.flush, SessionLocal)  # lo revisado y aún sin guardar
+    except Exception:
+        logging.getLogger("kaizo.monitor").exception("No se pudieron guardar las últimas revisiones")
     wa_link.stop()
 
 

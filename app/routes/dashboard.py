@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from functools import partial
 from typing import Annotated
 
-from fastapi import APIRouter, Form, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from ..config import settings
-from ..db import utcnow
+from ..db import SessionLocal, utcnow
 from ..deps import DbSession, RequiredUser
 from ..models import Site, User
 from ..scanner.platform import platform_for
@@ -20,7 +21,16 @@ from ..services.protection import attacks_csv, blocked_count, site_dashboard
 from ..services.verification import DNS_LABEL, NOT_FOUND_MESSAGE, WELL_KNOWN_PATH, meta_tag, record_value, short_code
 from ..web import client_ip, is_internal, limiter, render, visitor_id
 
-router = APIRouter(prefix="/panel")
+
+def _save_checks() -> None:
+    """Antes de mostrar el panel se guardan las revisiones pendientes: siempre se ve lo último."""
+    try:
+        monitor.watcher.flush(SessionLocal)
+    except Exception:
+        logging.getLogger("kaizo.monitor").exception("No se pudieron guardar las revisiones pendientes")
+
+
+router = APIRouter(prefix="/panel", dependencies=[Depends(_save_checks)])
 TextForm = Annotated[str, Form()]
 
 

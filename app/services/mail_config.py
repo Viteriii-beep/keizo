@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import secrets
+import time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -42,14 +43,30 @@ function doPost(e) {{
 """
 
 
+# Render consulta /health sin parar: sin esta memoria, la base gratuita (Neon) no descansaría nunca.
+REMEMBER_FOR = 6 * 60 * 60  # segundos
+_remembered: tuple[float, dict[str, str]] | None = None
+
+
+def _forget() -> None:
+    global _remembered
+    _remembered = None
+
+
 def _load() -> dict[str, str]:
-    """Los ajustes guardados en la base. Nunca lanza: si falla, devuelve vacío."""
+    """Los ajustes guardados en la base. Nunca lanza: si falla, devuelve vacío (y no lo recuerda)."""
+    global _remembered
     from ..db import SessionLocal
 
+    remembered = _remembered
+    if remembered is not None and time.monotonic() - remembered[0] < REMEMBER_FOR:
+        return dict(remembered[1])
     try:
         with SessionLocal() as db:
             rows = db.scalars(select(AppSetting).where(AppSetting.key.startswith(_PREFIX))).all()
-            return {row.key.removeprefix(_PREFIX): row.value or "" for row in rows}
+            saved = {row.key.removeprefix(_PREFIX): row.value or "" for row in rows}
+        _remembered = (time.monotonic(), saved)
+        return dict(saved)
     except Exception:
         logger.warning("Correo: no se pudo leer la configuración guardada", exc_info=True)
         return {}
@@ -94,6 +111,7 @@ def script_code(db: Session) -> str:
         token = secrets.token_urlsafe(32)
         _put(db, "script_token", token)
         db.commit()
+        _forget()
     return SCRIPT_CODE.format(token=token)
 
 
@@ -101,6 +119,7 @@ def save(db: Session, script_url: str, sender: str) -> None:
     _put(db, "script_url", script_url)
     _put(db, "script_from", sender)
     db.commit()
+    _forget()
 
 
 def clear(db: Session) -> None:
@@ -108,3 +127,4 @@ def clear(db: Session) -> None:
     for row in db.scalars(select(AppSetting).where(AppSetting.key.startswith(_PREFIX))).all():
         db.delete(row)
     db.commit()
+    _forget()

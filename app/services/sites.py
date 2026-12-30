@@ -60,6 +60,7 @@ def add_site(
     if first_check is not None:
         monitor.record(db, site, first_check, utcnow())
     db.commit()
+    monitor.watcher.refresh()
     return site
 
 
@@ -75,6 +76,7 @@ def delete_site(db: Session, site: Site) -> None:
         db.execute(delete(model).where(model.site_id == site.id))
     db.execute(delete(Site).where(Site.id == site.id))
     db.commit()
+    monitor.watcher.refresh()
 
 
 def verify_site(db: Session, site: Site, *, allow_private: bool) -> bool:

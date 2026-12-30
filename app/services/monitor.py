@@ -8,6 +8,7 @@ Solo se pide la página de inicio, igual que cualquier navegador: no hace falta 
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -33,6 +34,12 @@ CONNECT_TIMEOUT = 6.0  # al conectar una web, el usuario está esperando
 BATCH = 40
 WORKERS = 8
 MAX_BODY = 256 * 1024
+# La base gratuita (Neon) da 100 horas al mes y se duerme tras 5 min sin uso: las revisiones de rutina se
+# guardan juntas. Una falla, una recuperación o el dueño mirando su panel se guardan en el momento.
+SAVE_EVERY = timedelta(hours=1)
+SAVE_RETRY = timedelta(minutes=5)  # si la base no responde
+PRUNE_EVERY = timedelta(days=1)
+MAX_PENDING = 20_000
 
 log = logging.getLogger("kaizo.monitor")
 
@@ -133,6 +140,7 @@ def watch_live(db: Session, site: Site, now: datetime) -> None:
     Solo para webs verificadas, y se renueva como mucho cada 30 s (no escribe en cada consulta)."""
     if site.verified_at is None:
         return
+    watcher.look(site.id, now + LIVE_WINDOW)
     if site.live_until is None or site.live_until < now + LIVE_WINDOW / 2:
         site.live_until = now + LIVE_WINDOW
         db.commit()
@@ -169,12 +177,22 @@ def run_due(
         targets = [(site.id, site.domain) for site in due_sites(db, utcnow(), limit)]
     if not targets:
         return 0
+    results = _visit(targets, allow_private, check)
+    now = utcnow()
+    _save(session_factory, [(site_id, result, now) for (site_id, _), result in zip(targets, results, strict=True)])
+    return len(targets)
+
+
+def _visit(targets: list[tuple[int, str]], allow_private: bool, check: Callable[..., CheckResult]) -> list[CheckResult]:
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        results = list(pool.map(lambda target: check(target[1], allow_private=allow_private), targets))
+        return list(pool.map(lambda target: check(target[1], allow_private=allow_private), targets))
+
+
+def _save(session_factory: Callable[[], Session], checks: list[tuple[int, CheckResult, datetime]]) -> None:
+    """Guarda las revisiones en orden, cada una con su hora real, y avisa si una web se cayó o volvió."""
     changes: list[tuple[int, str, str]] = []  # (sitio, "down" o "up", detalle) para avisar por WhatsApp
     with session_factory() as db:
-        now = utcnow()
-        for (site_id, _domain), result in zip(targets, results, strict=True):
+        for site_id, result, now in checks:
             site = db.get(Site, site_id)
             if site is None:
                 continue
@@ -190,7 +208,99 @@ def run_due(
 
         for site_id, kind, detail in changes:
             whatsapp.status_changed(site_id, kind, detail, DOWN_AFTER)
-    return len(targets)
+
+
+@dataclass(slots=True)
+class _Watched:
+    id: int
+    domain: str
+    checked_at: datetime | None
+    failures: int
+
+    def due(self, now: datetime, live: bool) -> bool:
+        if self.checked_at is None:
+            return True
+        wait = LIVE_CHECK_EVERY if live else CONFIRM_AFTER if self.failures else CHECK_EVERY
+        return self.checked_at <= now - wait
+
+
+class Watcher:
+    """La vigilancia 24/7 con la agenda en memoria: visita las webs a su hora sin despertar la base."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()  # el panel puede pedir guardar mientras corre una ronda
+        self._stale = threading.Event()  # se conectó o eliminó una web: hay que volver a leer la lista
+        self._sites: list[_Watched] | None = None
+        self._live: dict[int, datetime] = {}
+        self._pending: list[tuple[int, CheckResult, datetime]] = []
+        self._save_at: datetime | None = None
+        self._prune_at: datetime | None = None
+
+    def refresh(self) -> None:
+        self._stale.set()
+
+    def look(self, site_id: int, until: datetime) -> None:
+        self._live[site_id] = until
+
+    def flush(self, session_factory: Callable[[], Session]) -> None:
+        """Guarda lo pendiente. Si la base falla, no se pierde: queda para el próximo intento."""
+        with self._lock:
+            if self._pending:
+                _save(session_factory, self._pending)
+                self._pending = []
+
+    def _load(self, session_factory: Callable[[], Session], now: datetime) -> None:
+        self._stale.clear()
+        try:
+            self.flush(session_factory)  # primero lo pendiente: así la base tiene el estado al día
+            with session_factory() as db:
+                if self._prune_at is None or now >= self._prune_at:
+                    prune(db, now)
+                    self._prune_at = now + PRUNE_EVERY
+                rows = db.execute(select(Site.id, Site.domain, Site.monitor_checked_at, Site.monitor_failures)).all()
+        except Exception:
+            self._save_at = now + SAVE_RETRY
+            raise
+        self._sites = [_Watched(site_id, domain, at, failures or 0) for site_id, domain, at, failures in rows]
+        self._save_at = now + SAVE_EVERY
+
+    def run_round(
+        self,
+        session_factory: Callable[[], Session],
+        *,
+        allow_private: bool,
+        check: Callable[..., CheckResult] = safe_check,
+        now: datetime | None = None,
+    ) -> int:
+        """Una ronda: visita las webs que tocan y guarda solo si hace falta."""
+        fixed = now
+        now = fixed or utcnow()
+        if self._sites is None or self._stale.is_set():
+            self._load(session_factory, now)
+        live = {site_id for site_id, until in list(self._live.items()) if until >= now}
+        due = [site for site in self._sites or [] if site.due(now, site.id in live)]
+        due.sort(key=lambda site: site.checked_at or datetime.min)  # las nunca revisadas primero
+        due = due[:BATCH]
+        urgent = False
+        if due:
+            results = _visit([(site.id, site.domain) for site in due], allow_private, check)
+            done = fixed or utcnow()
+            with self._lock:
+                for site, result in zip(due, results, strict=True):
+                    self._pending.append((site.id, result, done))
+                    changed = site.failures > 0 if result.ok else site.failures < DOWN_AFTER
+                    urgent = urgent or changed or site.checked_at is None or site.id in live
+                    site.checked_at = done
+                    site.failures = 0 if result.ok else site.failures + 1
+                del self._pending[:-MAX_PENDING]
+        if urgent:
+            self.flush(session_factory)
+        elif self._save_at is not None and now >= self._save_at:
+            self._load(session_factory, now)  # la base ya está despierta: de paso se actualiza la lista
+        return len(due)
+
+
+watcher = Watcher()
 
 
 def duration_label(span: timedelta) -> str:

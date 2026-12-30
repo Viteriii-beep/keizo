@@ -102,6 +102,9 @@ CODE_TEXT = (
 SMS_CODE_TEXT = "Keizo: {code} es tu código para recibir las alertas de tu web. Vence en 10 minutos. No lo compartas."
 
 _send_lock = threading.Lock()
+# Hay algún combate avisado sin cerrar. Al arrancar se revisa una vez; sin combates no se consulta la base.
+_open_fights = threading.Event()
+_open_fights.set()
 _transport: httpx.BaseTransport | None = None  # las pruebas ponen aquí un transporte falso
 
 # Errores de WhatsApp (Meta) que el panel explica con palabras.
@@ -720,6 +723,7 @@ def alert_attacks(db: Session, site: Site, now: datetime | None = None) -> Whats
             created_at=now,
         )
         db.commit()
+        _open_fights.set()
         return message
 
 
@@ -730,6 +734,21 @@ def _duration(seconds: float) -> str:
     if minutes < 60:
         return f"{minutes} min"
     return f"{minutes // 60} h {minutes % 60} min"
+
+
+def follow_open_fights() -> None:
+    """Cada pocos segundos, pero solo toca la base mientras haya un combate avisado sin cerrar."""
+    from ..db import SessionLocal
+
+    if not _open_fights.is_set():
+        return
+    _open_fights.clear()  # follow_up lo vuelve a marcar si alguno sigue atacando
+    try:
+        with SessionLocal() as db:
+            follow_up(db)
+    except Exception:
+        _open_fights.set()
+        raise
 
 
 def follow_up(db: Session, now: datetime | None = None, site_id: int | None = None) -> int:
@@ -751,6 +770,7 @@ def follow_up(db: Session, now: datetime | None = None, site_id: int | None = No
             continue
         fight = live.attacker_engagement(db, site, alert.client_ip, alert.created_at - live.ENGAGE_LOOKBACK, now)
         if fight is not None and now - fight["last_dt"] < retreat:
+            _open_fights.set()
             continue  # sigue atacando
         alert.resolved_at = now
         user = db.get(User, alert.user_id)

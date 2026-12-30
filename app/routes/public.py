@@ -20,7 +20,7 @@ from ..guides import BY_SLUG, GUIDES
 from ..models import Scan, Site
 from ..scanner import run_deep_scan, run_quick_scan
 from ..scanner.net import TargetError, normalize_domain
-from ..services import analytics, mailer, owner, scans
+from ..services import analytics, mailer, monitor, owner, scans
 from ..services.protection import badge_svg, blocked_count
 from ..services.verification import (
     DNS_LABEL,
@@ -227,6 +227,7 @@ def deep_scan(request: Request, db: DbSession, user: CurrentUser, domain: Domain
 # ------------------------------------------------------------------ Sello
 @router.get("/badge/{public_id}.svg")
 def badge(db: DbSession, public_id: str) -> Response:
+    monitor.watcher.flush(SessionLocal)  # el sello se decide con la última revisión, no con la última guardada
     site = db.scalar(select(Site).where(Site.public_id == public_id))
     if site is None:
         raise HTTPException(status_code=404)
