@@ -33,6 +33,7 @@ from ..services.verification import (
 from ..web import BASE_DIR, client_ip, is_internal, limiter, render, visitor_id
 
 router = APIRouter()
+INDEXNOW_KEY = "9fe96a5d6b0ba37347b11af7527583f6"  # pública por diseño: demuestra a Bing y otros buscadores que el aviso es nuestro
 BADGE_WATCH_WINDOW = timedelta(minutes=30)  # el sello dice "Vigilado 24/7" solo si la última revisión es reciente
 DomainForm = Annotated[str, Form()]
 
@@ -278,6 +279,12 @@ def robots() -> Response:
         f"Sitemap: {base}/sitemap.xml\n"
     )
     return Response(body, media_type="text/plain; charset=utf-8")
+
+
+@router.get(f"/{INDEXNOW_KEY}.txt", include_in_schema=False)
+def indexnow_key() -> Response:
+    """Archivo que pide IndexNow (Bing, DuckDuckGo, Yahoo) para aceptar avisos de páginas nuevas."""
+    return Response(INDEXNOW_KEY, media_type="text/plain; charset=utf-8")
 
 
 @router.get("/sitemap.xml", include_in_schema=False)

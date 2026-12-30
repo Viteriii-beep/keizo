@@ -3,6 +3,8 @@
 import json
 import re
 
+from app.routes.public import INDEXNOW_KEY
+
 
 def test_google_ready(browser):
     icon = browser.get("/favicon.ico")
@@ -18,3 +20,8 @@ def test_google_ready(browser):
         data = json.loads(re.search(r'ld\+json">(.*?)</script>', page.text, re.S).group(1))
         assert {"WebSite", "Organization"} <= {item["@type"] for item in data["@graph"]}
     assert len(titles) == len(descriptions) == len(paths)
+
+
+def test_indexnow_key(browser):
+    page = browser.get(f"/{INDEXNOW_KEY}.txt")
+    assert page.status_code == 200 and page.text == INDEXNOW_KEY
