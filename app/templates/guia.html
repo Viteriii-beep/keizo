@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block title %}{{ g.title }} · {{ app_name }}{% endblock %}
+{% block description %}{{ g.description }}{% endblock %}
+{% block content %}
+<article class="narrow guide">
+  <a class="back" href="/guias">{{ icon("chevron", 16) }} Guías</a>
+  <h1 class="title">{{ g.heading }}</h1>
+  <p class="lead">{{ g.intro }}</p>
+  {% for s in g.sections %}
+  <section class="glass card">
+    <h2 class="card-title">{{ s.title }}</h2>
+    {% if s.text %}<p>{{ s.text }}</p>{% endif %}
+    {% if s.points %}<ul class="feature-list">{% for p in s.points %}<li>{{ icon("check", 18, 2.2) }}<span>{{ p }}</span></li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endfor %}
+  <section class="glass card glow-border">
+    <h2 class="card-title">Revisa tu página gratis</h2>
+    <p>{{ app_name }} te da una nota de la A a la F en segundos y te explica qué arreglar. No necesitas cuenta. Ningún análisis detecta todo, pero es un buen comienzo.</p>
+    <a class="btn btn-block" href="/#analizar">{{ icon("search", 18, 2.2) }} Analizar mi web gratis</a>
+  </section>
+  <nav aria-label="Más guías">
+    <div class="list-head"><h2>Más guías</h2></div>
+    <ul class="glass list plain">{% for o in guides if o.slug != g.slug %}<li><a class="row" href="/guias/{{ o.slug }}"><div class="row-body"><div class="row-title">{{ o.heading }}</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></a></li>{% endfor %}</ul>
+  </nav>
+</article>
+{% endblock %}

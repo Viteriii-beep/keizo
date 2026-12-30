@@ -10,7 +10,7 @@ def test_google_ready(browser):
     icon = browser.get("/favicon.ico")
     assert icon.status_code == 200 and icon.content[:4] == b"\x00\x00\x01\x00"
     paths = [re.sub(r"https?://[^/]+", "", url) for url in re.findall(r"<loc>(.*?)</loc>", browser.get("/sitemap.xml").text)]
-    assert "/" in paths and "/que-es-keizo" in paths
+    assert "/" in paths and "/que-es-keizo" in paths and "/guias/seguridad-web-guatemala" in paths
     titles, descriptions = set(), set()
     for path in paths:
         page = browser.get(path)
@@ -25,3 +25,7 @@ def test_google_ready(browser):
 def test_indexnow_key(browser):
     page = browser.get(f"/{INDEXNOW_KEY}.txt")
     assert page.status_code == 200 and page.text == INDEXNOW_KEY
+
+
+def test_unknown_guide_is_404(browser):
+    assert browser.get("/guias/no-existe").status_code == 404

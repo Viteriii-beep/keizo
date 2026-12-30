@@ -16,6 +16,7 @@ from .. import __version__
 from ..config import settings
 from ..db import SessionLocal, utcnow
 from ..deps import CurrentUser, DbSession
+from ..guides import BY_SLUG, GUIDES
 from ..models import Scan, Site
 from ..scanner import run_deep_scan, run_quick_scan
 from ..scanner.net import TargetError, normalize_domain
@@ -33,7 +34,7 @@ from ..services.verification import (
 from ..web import BASE_DIR, client_ip, is_internal, limiter, render, visitor_id
 
 router = APIRouter()
-INDEXNOW_KEY = "9fe96a5d6b0ba37347b11af7527583f6"  # pública por diseño: demuestra a Bing y otros buscadores que el aviso es nuestro
+INDEXNOW_KEY = "9fe96a5d6b0ba37347b11af7527583f6"  # pública por diseño: le prueba a Bing que el aviso es nuestro
 BADGE_WATCH_WINDOW = timedelta(minutes=30)  # el sello dice "Vigilado 24/7" solo si la última revisión es reciente
 DomainForm = Annotated[str, Form()]
 
@@ -47,6 +48,19 @@ def home(request: Request, db: DbSession, user: CurrentUser) -> HTMLResponse:
 def about(request: Request, user: CurrentUser) -> HTMLResponse:
     """Explica qué es Keizo en palabras simples, para las personas y para los buscadores."""
     return render(request, "que_es.html", user=user)
+
+
+@router.get("/guias", response_class=HTMLResponse)
+def guide_list(request: Request, user: CurrentUser) -> HTMLResponse:
+    return render(request, "guias.html", user=user, guides=GUIDES)
+
+
+@router.get("/guias/{slug}", response_class=HTMLResponse)
+def guide_page(request: Request, user: CurrentUser, slug: str) -> HTMLResponse:
+    guide = BY_SLUG.get(slug)
+    if guide is None:
+        raise HTTPException(404)
+    return render(request, "guia.html", user=user, g=guide, guides=GUIDES)
 
 
 @router.get("/favicon.ico", include_in_schema=False)
@@ -291,7 +305,7 @@ def indexnow_key() -> Response:
 def sitemap() -> Response:
     """Mapa del sitio para Google: las páginas públicas que queremos que aparezcan."""
     base = settings.public_url.rstrip("/")
-    paths = ("/", "/que-es-keizo", "/precios", "/registro")
+    paths = ("/", "/que-es-keizo", "/guias", *(f"/guias/{guide.slug}" for guide in GUIDES), "/precios", "/registro")
     urls = "".join(f"<url><loc>{base}{path}</loc></url>" for path in paths)
     body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
     return Response(body, media_type="application/xml")

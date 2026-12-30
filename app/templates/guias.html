@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, tile %}
+{% block title %}Guías de seguridad web en palabras simples · {{ app_name }}{% endblock %}
+{% block description %}Guías gratis de seguridad web en español: cómo saber si tu página es segura, qué hacer si la hackearon y cómo proteger tu negocio.{% endblock %}
+{% block content %}
+<div class="section-head fade-up">
+  <span class="kicker">Guías</span>
+  <h1 class="title">Seguridad web, <span class="dim">sin palabras raras.</span></h1>
+  <p class="lead">Respuestas claras para cuidar la página de tu negocio.</p>
+</div>
+<ul class="glass list narrow fade-up">
+  {% for g in guides %}
+  <li><a class="row" href="/guias/{{ g.slug }}">{{ tile(g.icon, "blue", 18) }}<div class="row-body"><div class="row-title">{{ g.heading }}</div><div class="row-subtitle">{{ g.description }}</div></div><span class="chevron">{{ icon("chevron", 18) }}</span></a></li>
+  {% endfor %}
+</ul>
+{% endblock %}

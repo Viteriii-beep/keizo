@@ -1499,6 +1499,12 @@ tbody tr { border-top: 1px solid var(--border); }
   .code-chip code { text-align: center; }
 }
 
+.guide { display: grid; gap: 20px; }
+.guide > .back { margin: 0; justify-self: start; }
+.guide .card p { margin: 0 0 16px; color: var(--text-2); }
+.guide .card > p:last-child { margin-bottom: 0; }
+.guide .card-title { margin-bottom: 14px; }
+
 .tabbar, .page-tabs { display: none; }  /* solo en teléfonos, más abajo */
 
 /* ================================================================ Teléfonos (iPhone y Android)
